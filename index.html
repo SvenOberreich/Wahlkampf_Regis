@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wahlkampf-Tracker – Plakate &amp; Flyer (Regis-Breitingen)</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    /* Custom Marker Styles */
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+      font-weight: 700;
+      font-size: 12px;
+      color: #ffffff;
+      transition: transform 0.15s ease;
+    }
+    .custom-marker:hover {
+      transform: scale(1.12);
+    }
+    /* Flyer Marker (abgerundetes Viereck, deutlich unterscheidbar von Plakat-Kreisen) */
+    .flyer-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(30, 27, 75, 0.38);
+      font-weight: 700;
+      font-size: 11px;
+      color: #ffffff;
+      transition: transform 0.15s ease;
+    }
+    .flyer-marker:hover {
+      transform: scale(1.12);
+    }
+    .temp-marker {
+      border: 3px solid #ffffff;
+      border-radius: 9999px;
+      background-color: #2563eb;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+    }
+    /* Ensure Leaflet popups match Tailwind styling */
+    .leaflet-popup-content-wrapper {
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+      padding: 0;
+      overflow: hidden;
+    }
+    .leaflet-popup-content {
+      margin: 0;
+      min-width: 240px;
+    }
+    /* Scrollbar polish */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex flex-col h-screen overflow-hidden">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md z-30 flex-shrink-0">
+    <div class="px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center flex-shrink-0 shadow-inner">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+            <circle cx="12" cy="9" r="2.5" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold leading-tight truncate">Wahlkampf-Tracker</h1>
+          <p class="text-[11px] sm:text-xs text-slate-300 truncate">Plakate &amp; Flyer · Regis-Breitingen</p>
+        </div>
+      </div>
+
+      <!-- Modus-Umschalter (Desktop & Tablet im Header) -->
+      <div class="hidden md:flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button id="mode-all-desktop" data-mode="alle" type="button" class="mode-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Alle</button>
+        <button id="mode-posters-desktop" data-mode="plakate" type="button" class="mode-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Plakate</button>
+        <button id="mode-flyers-desktop" data-mode="flyer" type="button" class="mode-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Flyer</button>
+      </div>
+
+      <!-- Desktop/Mobile Action Buttons -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        <button id="btn-admin-users" type="button" title="Benutzerverwaltung (Admin)"
+          class="hidden px-2.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold items-center gap-1.5 transition shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <span class="hidden sm:inline">Benutzer</span>
+        </button>
+
+        <button id="btn-user-badge" type="button" title="Benutzer wechseln / Abmelden"
+          class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700 max-w-[140px]">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
+          <span id="header-user-name" class="truncate">Anmelden...</span>
+        </button>
+
+        <button id="btn-export-menu" type="button" title="Export & Backup"
+          class="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          <span class="hidden sm:inline">Daten / Export</span>
+        </button>
+
+        <button id="btn-add-poster" type="button"
+          class="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 active:bg-brand-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span id="btn-add-label">Neues Plakat</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Modus-Umschalter (Mobile) -->
+    <div class="md:hidden bg-slate-900 border-t border-slate-800 px-3 py-1.5">
+      <div class="grid grid-cols-3 gap-1 bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button data-mode="alle" type="button" class="mode-btn py-1.5 rounded-lg text-xs font-semibold transition">Alle</button>
+        <button data-mode="plakate" type="button" class="mode-btn py-1.5 rounded-lg text-xs font-semibold transition">Plakate</button>
+        <button data-mode="flyer" type="button" class="mode-btn py-1.5 rounded-lg text-xs font-semibold transition">Flyer</button>
+      </div>
+    </div>
+
+    <!-- Stats Bar (Plakate + Flyer) -->
+    <div class="bg-slate-800/90 border-t border-slate-700/70 px-3 sm:px-5 py-1.5">
+      <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-x-5 gap-y-1 text-xs">
+        <!-- Plakate Statistik -->
+        <div class="flex items-center gap-2">
+          <span class="px-1.5 py-0.5 rounded bg-emerald-900/80 text-emerald-300 font-semibold text-[10px] uppercase">Plakate</span>
+          <span class="text-white font-bold" id="stat-total">0</span>
+          <span class="text-emerald-300 text-[11px]">(<span id="stat-haengt">0</span> hängt)</span>
+          <span class="hidden lg:inline text-amber-300 text-[11px]">· <span id="stat-beschaedigt">0</span> def.</span>
+          <span class="hidden xl:inline text-slate-400 text-[11px]">· <span id="stat-abgehaengt">0</span> abg.</span>
+        </div>
+
+        <!-- Flyer Statistik -->
+        <div class="flex items-center gap-2 sm:border-l sm:border-slate-600 sm:pl-5">
+          <span class="px-1.5 py-0.5 rounded bg-indigo-900/80 text-indigo-300 font-semibold text-[10px] uppercase">Flyer</span>
+          <span class="text-white font-bold" id="stat-flyer-streets">0</span>
+          <span class="text-slate-300 text-[11px]">Str.</span>
+          <span class="text-indigo-300 text-[11px]">(<span id="stat-flyer-total">0</span> Stk.)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile View Switcher (Karte / Liste) -->
+  <div class="lg:hidden bg-white border-b border-slate-200 flex flex-shrink-0 z-20">
+    <button id="tab-map" type="button"
+      class="flex-1 py-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 bg-brand-50/40 flex items-center justify-center gap-1.5">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+      </svg>
+      Karte
+    </button>
+    <button id="tab-list" type="button"
+      class="flex-1 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center justify-center gap-1.5">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+      </svg>
+      Liste (<span id="tab-list-count">0</span>)
+    </button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- Left Panel: List & Filters -->
+    <aside id="panel-list"
+      class="hidden lg:flex flex-col w-full lg:w-[400px] xl:w-[430px] bg-white border-r border-slate-200 z-10 flex-shrink-0 h-full overflow-hidden">
+
+      <!-- Search & Filter Controls -->
+      <div class="p-3 border-b border-slate-200 bg-slate-50/80 space-y-2.5 flex-shrink-0">
+        <!-- Bereichs-Tabs in der Liste (nur sichtbar wenn Modus "Alle") -->
+        <div id="list-type-switch" class="grid grid-cols-2 gap-1 bg-slate-200/80 p-1 rounded-lg">
+          <button data-list-type="plakate" type="button" class="list-type-btn py-1.5 rounded-md text-xs font-bold bg-white text-slate-800 shadow-sm transition">
+            Plakate (<span id="list-count-posters">0</span>)
+          </button>
+          <button data-list-type="flyer" type="button" class="list-type-btn py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-800 transition">
+            Flyer-Straßen (<span id="list-count-flyers">0</span>)
+          </button>
+        </div>
+
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input id="filter-search" type="text" placeholder="Straße, Ortsteil, Notiz oder Typ suchen..."
+            class="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+        </div>
+
+        <!-- Statusfilter Plakate -->
+        <div class="flex flex-wrap gap-1.5" id="filter-status-group">
+          <button data-status="Alle" class="status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-white transition">Alle</button>
+          <button data-status="Hängt" class="status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Hängt</button>
+          <button data-status="Beschädigt / Fehlt" class="status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">Beschädigt / Fehlt</button>
+          <button data-status="Abgehängt" class="status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 transition">Abgehängt</button>
+        </div>
+
+        <!-- Statusfilter Flyer -->
+        <div class="hidden flex-wrap gap-1.5" id="filter-flyer-status-group">
+          <button data-fstatus="Alle" class="flyer-status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-white transition">Alle</button>
+          <button data-fstatus="Erledigt" class="flyer-status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">Erledigt</button>
+          <button data-fstatus="Teilweise erledigt" class="flyer-status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">Teilweise</button>
+          <button data-fstatus="Offen / Geplant" class="flyer-status-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition">Geplant</button>
+        </div>
+      </div>
+
+      <!-- Scrollable List -->
+      <div id="poster-list" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5 bg-slate-50">
+        <!-- List items rendered by JS -->
+      </div>
+    </aside>
+
+    <!-- Right Panel: Interactive Map -->
+    <section id="panel-map" class="flex-1 relative h-full w-full">
+      <div id="map" class="h-full w-full z-0"></div>
+
+      <!-- Subtle floating hint on map -->
+      <div class="absolute top-3 left-14 right-3 sm:right-auto z-[400] pointer-events-none">
+        <div class="inline-flex items-center gap-2 bg-white/95 backdrop-blur px-3 py-1.5 rounded-full shadow-md border border-slate-200 text-xs text-slate-700">
+          <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
+          <span id="map-hint-text">Tipp: <strong>Auf die Karte tippen</strong>, um dort einen Eintrag anzulegen.</span>
+        </div>
+      </div>
+
+      <!-- Floating GPS Recenter Button on Map -->
+      <button id="btn-map-gps" type="button" title="Meinen Standort auf der Karte anzeigen"
+        class="absolute bottom-6 right-4 z-[400] w-12 h-12 rounded-full bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 shadow-lg border border-slate-200 flex items-center justify-center transition">
+        <svg class="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2"/>
+          <circle cx="12" cy="12" r="5"/>
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+
+      <!-- Legend -->
+      <div class="absolute bottom-6 left-3 z-[400] bg-white/95 backdrop-blur rounded-xl shadow-md border border-slate-200 px-3 py-2 text-[11px] space-y-1.5 hidden sm:block">
+        <div class="font-bold text-slate-700">Plakate (Kreis)</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 border border-white shadow-sm"></span> Hängt</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 border border-white shadow-sm"></span> Beschädigt / Fehlt</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-500 border border-white shadow-sm"></span> Abgehängt</div>
+        <div class="font-bold text-slate-700 pt-1 border-t border-slate-200">Flyer-Straßen (Viereck)</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-600 border border-white shadow-sm"></span> Erledigt</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-sky-500 border border-white shadow-sm"></span> Teilweise erledigt</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-purple-600 border border-white shadow-sm"></span> Offen / Geplant</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: Add / Edit Poster -->
+  <div id="modal-poster" class="fixed inset-0 z-[1000] hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 flex-shrink-0">
+        <h2 id="modal-title" class="text-base font-bold text-slate-800">Neues Plakat erfassen</h2>
+        <button id="btn-close-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Form -->
+      <form id="form-poster" class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4 flex-1">
+        <input type="hidden" id="input-id" />
+
+        <!-- Location Section -->
+        <div class="bg-brand-50/60 border border-brand-200/80 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wide text-brand-800">Standort bestimmen</span>
+            <button id="btn-gps-fill" type="button"
+              class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2"/>
+                <circle cx="12" cy="12" r="5"/>
+              </svg>
+              <span>Aktuellen Standort verwenden</span>
+            </button>
+          </div>
+
+          <!-- Address Search -->
+          <div class="flex gap-2">
+            <input id="input-address" type="text" required placeholder="Straße / Ort (z. B. Rathausstraße 1)"
+              class="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button id="btn-search-address" type="button"
+              class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex-shrink-0 transition">
+              Suchen
+            </button>
+          </div>
+
+          <!-- Coordinates Display -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Breitengrad (Lat)</label>
+              <input id="input-lat" type="number" step="any" required placeholder="51.0846"
+                class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Längengrad (Lng)</label>
+              <input id="input-lng" type="number" step="any" required placeholder="12.4357"
+                class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <p id="location-feedback" class="text-[11px] text-slate-600 hidden"></p>
+        </div>
+
+        <!-- Category / Type & Count -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label for="input-category" class="block text-xs font-semibold text-slate-700 mb-1">Kategorie / Motiv</label>
+            <input id="input-category" list="category-options" type="text" required placeholder="z. B. A1, Wahlplakat..."
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <datalist id="category-options">
+              <option value="A1"></option>
+              <option value="A0"></option>
+              <option value="Bauzaunbanner"></option>
+              <option value="Wahlplakat"></option>
+              <option value="Veranstaltung"></option>
+              <option value="Sonderformat"></option>
+            </datalist>
+          </div>
+          <div>
+            <label for="input-count" class="block text-xs font-semibold text-slate-700 mb-1">Anzahl</label>
+            <input id="input-count" type="number" min="1" max="100" value="1" required
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <!-- Status & Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-status" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+            <select id="input-status"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="Hängt">Hängt (Grün)</option>
+              <option value="Beschädigt / Fehlt">Beschädigt / Fehlt (Orange)</option>
+              <option value="Abgehängt">Abgehängt (Grau)</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-date" class="block text-xs font-semibold text-slate-700 mb-1">Datum</label>
+            <input id="input-date" type="date" required
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <!-- Note -->
+        <div>
+          <label for="input-note" class="block text-xs font-semibold text-slate-700 mb-1">Notiz / Standortbeschreibung</label>
+          <textarea id="input-note" rows="2" placeholder="z. B. Laternenmast rechts, gegenüber Bäckerei"
+            class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+        </div>
+      </form>
+
+      <!-- Modal Footer -->
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 flex-shrink-0">
+        <button id="btn-cancel-modal" type="button"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium transition">
+          Abbrechen
+        </button>
+        <button type="submit" form="form-poster"
+          class="px-5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Flyer Street -->
+  <div id="modal-flyer" class="fixed inset-0 z-[1000] hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-indigo-50 flex-shrink-0">
+        <h2 id="modal-flyer-title" class="text-base font-bold text-indigo-950">Neue Flyer-Straße erfassen</h2>
+        <button id="btn-close-flyer-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-indigo-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-flyer" class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4 flex-1">
+        <input type="hidden" id="flyer-id" />
+
+        <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wide text-indigo-900">Straße / Bereich</span>
+            <button id="btn-flyer-gps" type="button"
+              class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2"/>
+                <circle cx="12" cy="12" r="5"/>
+              </svg>
+              <span>GPS-Position</span>
+            </button>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="flyer-street" type="text" required placeholder="Straßenname (z. B. Rathausstraße)"
+              class="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="btn-flyer-search" type="button"
+              class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex-shrink-0 transition">
+              Suchen
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Breitengrad (Lat)</label>
+              <input id="flyer-lat" type="number" step="any" required placeholder="51.0886"
+                class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Längengrad (Lng)</label>
+              <input id="flyer-lng" type="number" step="any" required placeholder="12.4417"
+                class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <p id="flyer-location-feedback" class="text-[11px] text-slate-600 hidden"></p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label for="flyer-district" class="block text-xs font-semibold text-slate-700 mb-1">Ortsteil</label>
+            <input id="flyer-district" list="district-options" type="text" placeholder="z. B. Regis-Breitingen"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <datalist id="district-options">
+              <option value="Regis-Breitingen"></option>
+              <option value="Ramsdorf"></option>
+              <option value="Breunsdorf"></option>
+              <option value="Hagenest"></option>
+              <option value="Wildenhain"></option>
+              <option value="Deutzen (Umgebung)"></option>
+            </datalist>
+          </div>
+          <div>
+            <label for="flyer-count" class="block text-xs font-semibold text-slate-700 mb-1">Anzahl Flyer</label>
+            <input id="flyer-count" type="number" min="0" max="10000" value="50" required
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="flyer-status" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+            <select id="flyer-status"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Erledigt">Erledigt (Indigo)</option>
+              <option value="Teilweise erledigt">Teilweise erledigt (Blau)</option>
+              <option value="Offen / Geplant">Offen / Geplant (Violett)</option>
+            </select>
+          </div>
+          <div>
+            <label for="flyer-datetime" class="block text-xs font-semibold text-slate-700 mb-1">Datum &amp; Uhrzeit</label>
+            <input id="flyer-datetime" type="datetime-local" required
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="flyer-note" class="block text-xs font-semibold text-slate-700 mb-1">Notizen (Briefkästen, Hinweise)</label>
+          <textarea id="flyer-note" rows="2" placeholder="z. B. Hausnr. 1–24 komplett, 3x 'Keine Werbung'"
+            class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+        </div>
+      </form>
+
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 flex-shrink-0">
+        <button id="btn-cancel-flyer-modal" type="button"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium transition">
+          Abbrechen
+        </button>
+        <button type="submit" form="form-flyer"
+          class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow transition">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Export / Import / Backup -->
+  <div id="modal-export" class="fixed inset-0 z-[1000] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h2 class="text-base font-bold text-slate-800">Daten, Export &amp; Backup</h2>
+        <button id="btn-close-export" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Alle Daten (Plakate &amp; Flyer-Straßen) werden automatisch lokal im Browser gespeichert. Nutze den Export für Excel/Abrechnungen oder zum Erstellen eines Backups.
+        </p>
+
+        <button id="btn-export-csv" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Plakate als CSV exportieren
+        </button>
+
+        <button id="btn-export-flyer-csv" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Flyer-Straßen als CSV exportieren
+        </button>
+
+        <button id="btn-export-json" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          Gesamt-Backup (JSON) herunterladen
+        </button>
+
+        <div class="pt-2 border-t border-slate-200">
+          <label class="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 hover:bg-brand-50/40 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+            JSON-Backup importieren
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Custom Confirm Delete -->
+  <div id="modal-confirm" class="fixed inset-0 z-[1100] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3m-7 0h8"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Eintrag löschen?</h3>
+          <p id="confirm-text" class="text-xs text-slate-600 mt-1">Möchtest du diesen Plakat-Standort wirklich entfernen?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Abbrechen</button>
+        <button id="btn-confirm-ok" type="button" class="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white">Löschen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1200] pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2"></div>
+  </div>
+
+  <!-- MODAL: Team Login -->
+  <div id="modal-login" class="fixed inset-0 z-[1300] hidden items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-slate-900 px-5 py-4 text-white">
+        <h2 class="text-base font-bold">Team-Login &amp; Registrierung</h2>
+        <p class="text-xs text-slate-300 mt-0.5">Wahlkampf-Tracker · Regis-Breitingen</p>
+      </div>
+      <form id="form-login" class="p-5 space-y-3.5">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Melde dich mit Name und <strong>gültiger E-Mail-Adresse</strong> an. Der erste registrierte Nutzer wird automatisch als <strong>Administrator</strong> eingerichtet.
+        </p>
+        <div>
+          <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1">Dein Name (z. B. Max M.)</label>
+          <input id="login-username" type="text" required minlength="2" maxlength="32" placeholder="Name eingeben..."
+            class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Gültige E-Mail-Adresse</label>
+          <input id="login-email" type="email" required placeholder="name@beispiel.de"
+            class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <p id="login-error" class="hidden text-[11px] text-red-600 font-medium mt-1"></p>
+        </div>
+        <div id="login-userid-box" class="hidden text-[10px] text-slate-500 bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-200 break-all">
+          Geräte-ID: <span id="login-userid-text" class="font-mono"></span>
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">
+          Anmelden &amp; Synchronisieren
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Admin Benutzerverwaltung -->
+  <div id="modal-admin-users" class="fixed inset-0 z-[1250] hidden items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-amber-50 flex-shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Benutzerverwaltung (Admin)</h2>
+          <p class="text-[11px] text-slate-600">Rollen vergeben und Zugänge sperren oder freigeben.</p>
+        </div>
+        <button id="btn-close-admin" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-amber-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="admin-users-list" class="p-4 space-y-2.5 overflow-y-auto custom-scroll flex-1 bg-slate-50">
+        <!-- Nutzerliste wird per JS gerendert -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Cloud-Sync & Auth -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'regis-breitingen-wahlkampf';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let currentUserName = '';
+    let currentUserEmail = '';
+    let currentUserRole = 'user';
+    let allUsers = [];
+    let unsubPosters = null;
+    let unsubFlyers = null;
+    let unsubUsers = null;
+
+    function isValidEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    }
+
+    function updateAdminButtonVisibility() {
+      const btn = document.getElementById('btn-admin-users');
+      if (!btn) return;
+      if (currentUserRole === 'admin') {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      } else {
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      }
+    }
+
+    function renderAdminUsersList() {
+      const container = document.getElementById('admin-users-list');
+      if (!container) return;
+      if (allUsers.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Noch keine registrierten Benutzer.</p>`;
+        return;
+      }
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      container.innerHTML = allUsers
+        .slice()
+        .sort((a, b) => (a.role === 'admin' ? -1 : 1) - (b.role === 'admin' ? -1 : 1))
+        .map((u) => {
+          const isMe = u.uid === currentUser?.uid;
+          const isAdmin = u.role === 'admin';
+          const isBlocked = u.status === 'blocked';
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-bold text-slate-800 truncate">${esc(u.name)}</span>
+                  ${isMe ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">Du</span>` : ''}
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isAdmin ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'}">
+                    ${isAdmin ? 'Admin' : 'Benutzer'}
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isBlocked ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">
+                    ${isBlocked ? 'Gesperrt' : 'Aktiv'}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-500 truncate mt-0.5">${esc(u.email || 'Keine E-Mail')}</div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button type="button" data-action="toggle-role" data-uid="${esc(u.uid)}"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                  ${isAdmin ? 'Zu Benutzer' : 'Zu Admin'}
+                </button>
+                <button type="button" data-action="toggle-block" data-uid="${esc(u.uid)}"
+                  ${isMe ? 'disabled' : ''}
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${isMe ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400' : (isBlocked ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-red-50 hover:bg-red-100 text-red-600')}">
+                  ${isBlocked ? 'Freigeben' : 'Sperren'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      container.querySelectorAll('button[data-action]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const uid = btn.dataset.uid;
+          const action = btn.dataset.action;
+          const target = allUsers.find((x) => x.uid === uid);
+          if (!target || !db) return;
+          if (action === 'toggle-role') {
+            if (uid === currentUser?.uid && target.role === 'admin') {
+              if (typeof window.showToastMessage === 'function') {
+                window.showToastMessage('Du kannst dir die Admin-Rolle nicht selbst entziehen.', 'warning');
+              }
+              return;
+            }
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), {
+              ...target,
+              role: target.role === 'admin' ? 'user' : 'admin'
+            });
+          } else if (action === 'toggle-block') {
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), {
+              ...target,
+              status: target.status === 'blocked' ? 'active' : 'blocked'
+            });
+          }
+        });
+      });
+    }
+
+    // Globale Bridge für die App-Logik
+    window.cloudSync = {
+      enabled: false,
+      getUserName: () => currentUserName || 'Unbekannt',
+      getUserId: () => currentUser?.uid || '',
+      getUserRole: () => currentUserRole,
+      savePoster: async (entry) => {
+        if (!db || !currentUser) return;
+        const payload = { ...entry, updatedBy: currentUserName || 'Unbekannt', updatedAt: new Date().toISOString() };
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posters', entry.id), payload);
+      },
+      deletePoster: async (id) => {
+        if (!db || !currentUser) return;
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posters', id));
+      },
+      saveFlyer: async (entry) => {
+        if (!db || !currentUser) return;
+        const payload = { ...entry, updatedBy: currentUserName || 'Unbekannt', updatedAt: new Date().toISOString() };
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'flyers', entry.id), payload);
+      },
+      deleteFlyer: async (id) => {
+        if (!db || !currentUser) return;
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'flyers', id));
+      }
+    };
+
+    function showLoginModal() {
+      const modal = document.getElementById('modal-login');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const input = document.getElementById('login-username');
+      const emailInput = document.getElementById('login-email');
+      if (currentUserName) input.value = currentUserName;
+      if (currentUserEmail) emailInput.value = currentUserEmail;
+      if (currentUser?.uid) {
+        document.getElementById('login-userid-text').textContent = currentUser.uid;
+        document.getElementById('login-userid-box').classList.remove('hidden');
+      }
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function hideLoginModal() {
+      const modal = document.getElementById('modal-login');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function subscribeCollections() {
+      if (!db || !currentUser) return;
+      if (unsubPosters) unsubPosters();
+      if (unsubFlyers) unsubFlyers();
+      if (unsubUsers) unsubUsers();
+
+      const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+      unsubUsers = onSnapshot(usersCol, (snap) => {
+        allUsers = [];
+        snap.forEach((d) => allUsers.push(d.data()));
+        const me = allUsers.find((u) => u.uid === currentUser?.uid);
+        if (me) {
+          currentUserRole = me.role || 'user';
+          currentUserName = me.name || currentUserName;
+          currentUserEmail = me.email || currentUserEmail;
+          document.getElementById('header-user-name').textContent =
+            currentUserRole === 'admin' ? `${currentUserName} (Admin)` : currentUserName;
+          updateAdminButtonVisibility();
+          if (me.status === 'blocked') {
+            showLoginModal();
+            const errEl = document.getElementById('login-error');
+            errEl.textContent = 'Dein Zugang wurde vom Administrator gesperrt.';
+            errEl.classList.remove('hidden');
+          }
+        }
+        renderAdminUsersList();
+      }, (err) => {
+        console.error('Sync-Fehler (Benutzer):', err);
+      });
+
+      const postersCol = collection(db, 'artifacts', appId, 'public', 'data', 'posters');
+      unsubPosters = onSnapshot(postersCol, (snap) => {
+        const remote = [];
+        snap.forEach((d) => remote.push(d.data()));
+        if (typeof window.applyRemotePosters === 'function') {
+          window.applyRemotePosters(remote);
+        }
+      }, (err) => {
+        console.error('Sync-Fehler (Plakate):', err);
+      });
+
+      const flyersCol = collection(db, 'artifacts', appId, 'public', 'data', 'flyers');
+      unsubFlyers = onSnapshot(flyersCol, (snap) => {
+        const remote = [];
+        snap.forEach((d) => remote.push(d.data()));
+        if (typeof window.applyRemoteFlyers === 'function') {
+          window.applyRemoteFlyers(remote);
+        }
+      }, (err) => {
+        console.error('Sync-Fehler (Flyer):', err);
+      });
+    }
+
+    async function initCloud() {
+      if (!firebaseConfig) {
+        document.getElementById('header-user-name').textContent = 'Lokal';
+        return;
+      }
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        window.cloudSync.enabled = true;
+        subscribeCollections();
+        showLoginModal();
+      } catch (err) {
+        console.error('Cloud-Anmeldung fehlgeschlagen:', err);
+        document.getElementById('header-user-name').textContent = 'Offline';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btn-user-badge').addEventListener('click', showLoginModal);
+
+      const adminModal = document.getElementById('modal-admin-users');
+      document.getElementById('btn-admin-users').addEventListener('click', () => {
+        renderAdminUsersList();
+        adminModal.classList.remove('hidden');
+        adminModal.classList.add('flex');
+      });
+      document.getElementById('btn-close-admin').addEventListener('click', () => {
+        adminModal.classList.add('hidden');
+        adminModal.classList.remove('flex');
+      });
+
+      document.getElementById('form-login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('login-error');
+        errEl.classList.add('hidden');
+
+        const name = document.getElementById('login-username').value.trim();
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+
+        if (name.length < 2) {
+          errEl.textContent = 'Bitte gib einen Namen mit mindestens 2 Zeichen ein.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!isValidEmail(email)) {
+          errEl.textContent = 'Bitte gib eine gültige E-Mail-Adresse ein (z. B. name@beispiel.de).';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        if (db && currentUser) {
+          const usersSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'users'));
+          const existing = allUsers.find((u) => u.uid === currentUser.uid);
+          if (existing && existing.status === 'blocked') {
+            errEl.textContent = 'Dein Zugang wurde vom Administrator gesperrt.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          // Erster Nutzer in der Datenbank wird automatisch Administrator
+          const role = existing ? existing.role : (usersSnap.empty ? 'admin' : 'user');
+          const status = existing ? existing.status : 'active';
+
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid), {
+            uid: currentUser.uid,
+            name,
+            email,
+            role,
+            status,
+            updatedAt: new Date().toISOString()
+          });
+
+          currentUserName = name;
+          currentUserEmail = email;
+          currentUserRole = role;
+          document.getElementById('header-user-name').textContent =
+            role === 'admin' ? `${name} (Admin)` : name;
+          updateAdminButtonVisibility();
+          hideLoginModal();
+          if (typeof window.showToastMessage === 'function') {
+            window.showToastMessage(
+              role === 'admin'
+                ? `Willkommen ${name}! Du bist als Administrator angemeldet.`
+                : `Angemeldet als „${name}“ – Team-Sync aktiv.`,
+              'success'
+            );
+          }
+        } else {
+          currentUserName = name;
+          currentUserEmail = email;
+          document.getElementById('header-user-name').textContent = name;
+          hideLoginModal();
+        }
+      });
+
+      initCloud();
+    });
+  </script>
+
+  <script>
+    // =========================================================================
+    // Konfiguration & Zustand
+    // =========================================================================
+    const STORAGE_KEY = 'plakatierungs_tracker_regis_breitingen_v1';
+    const FLYER_STORAGE_KEY = 'flyer_tracker_regis_breitingen_v1';
+    const REGIS_CENTER = [51.0886, 12.4417];
+    const DEFAULT_ZOOM = 14;
+
+    const STATUS_CONFIG = {
+      'Hängt': {
+        color: '#059669', // emerald-600
+        bgClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        next: 'Beschädigt / Fehlt'
+      },
+      'Beschädigt / Fehlt': {
+        color: '#f59e0b', // amber-500
+        bgClass: 'bg-amber-100 text-amber-800 border-amber-200',
+        next: 'Abgehängt'
+      },
+      'Abgehängt': {
+        color: '#64748b', // slate-500
+        bgClass: 'bg-slate-200 text-slate-700 border-slate-300',
+        next: 'Hängt'
+      }
+    };
+
+    const FLYER_STATUS_CONFIG = {
+      'Erledigt': {
+        color: '#4f46e5', // indigo-600
+        bgClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        next: 'Teilweise erledigt'
+      },
+      'Teilweise erledigt': {
+        color: '#0ea5e9', // sky-500
+        bgClass: 'bg-sky-100 text-sky-800 border-sky-200',
+        next: 'Offen / Geplant'
+      },
+      'Offen / Geplant': {
+        color: '#9333ea', // purple-600
+        bgClass: 'bg-purple-100 text-purple-800 border-purple-200',
+        next: 'Erledigt'
+      }
+    };
+
+    let posters = [];
+    let flyers = [];
+    let activeMode = 'alle'; // 'alle' | 'plakate' | 'flyer'
+    let activeListType = 'plakate'; // 'plakate' | 'flyer' (relevant wenn activeMode === 'alle')
+    let currentStatusFilter = 'Alle';
+    let currentFlyerStatusFilter = 'Alle';
+    let currentSearchQuery = '';
+    let map;
+    let markersLayer;
+    let tempMarker = null;
+    let pendingDeleteId = null;
+    let pendingDeleteType = 'poster'; // 'poster' | 'flyer'
+
+    // Hilfsfunktion: Heutiges Datum YYYY-MM-DD
+    function getTodayISO() {
+      const d = new Date();
+      return d.toISOString().split('T')[0];
+    }
+
+    // Hilfsfunktion: Aktuelles Datum & Uhrzeit YYYY-MM-DDTHH:mm
+    function getNowDateTimeLocal() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // Hilfsfunktion: HTML escapen (XSS-Schutz)
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Toast-Meldung anzeigen
+    let toastTimer;
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-600 text-white'
+      };
+      inner.className = `px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 ${colors[type] || colors.info}`;
+      inner.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 3200);
+    }
+    window.showToastMessage = showToast;
+
+    // Cloud-Sync Callbacks (werden in Echtzeit bei Änderungen anderer Nutzer ausgelöst)
+    window.applyRemotePosters = function(remoteList) {
+      posters = Array.isArray(remoteList) ? remoteList : [];
+      renderAll();
+    };
+    window.applyRemoteFlyers = function(remoteList) {
+      flyers = Array.isArray(remoteList) ? remoteList : [];
+      renderAll();
+    };
+
+    // =========================================================================
+    // Daten laden & speichern (Cloud-First)
+    // =========================================================================
+    function loadData() {
+      posters = [];
+      flyers = [];
+    }
+
+    function saveData() {
+      // Speicherung erfolgt direkt über window.cloudSync bei den jeweiligen Aktionen
+    }
+
+    // =========================================================================
+    // Karte initialisieren (Leaflet.js + OpenStreetMap)
+    // =========================================================================
+    function initMap() {
+      map = L.map('map', {
+        center: REGIS_CENTER,
+        zoom: DEFAULT_ZOOM,
+        zoomControl: true
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+
+      // Klick auf die Karte -> passendes Formular je nach Modus öffnen
+      map.on('click', async (e) => {
+        const { lat, lng } = e.latlng;
+        setTempMarker(lat, lng);
+        const createFlyer = activeMode === 'flyer' || (activeMode === 'alle' && activeListType === 'flyer');
+        if (createFlyer) {
+          openFlyerModal(null, { lat, lng });
+          await reverseGeocodeToInput(lat, lng, 'flyer');
+        } else {
+          openPosterModal(null, { lat, lng });
+          await reverseGeocodeToInput(lat, lng, 'poster');
+        }
+      });
+    }
+
+    function setTempMarker(lat, lng) {
+      if (tempMarker) {
+        map.removeLayer(tempMarker);
+      }
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="temp-marker" style="width:18px;height:18px;"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      tempMarker = L.marker([lat, lng], { icon }).addTo(map);
+    }
+
+    function clearTempMarker() {
+      if (tempMarker) {
+        map.removeLayer(tempMarker);
+        tempMarker = null;
+      }
+    }
+
+    // =========================================================================
+    // Nominatim Geocoding & Reverse-Geocoding
+    // =========================================================================
+    async function geocodeAddress(query, target = 'poster') {
+      const feedback = document.getElementById(target === 'flyer' ? 'flyer-location-feedback' : 'location-feedback');
+      feedback.classList.remove('hidden');
+      feedback.className = 'text-[11px] text-slate-600';
+      feedback.textContent = 'Suche Adresse in Regis-Breitingen...';
+
+      try {
+        const fullQuery = query.toLowerCase().includes('regis') ? query : `${query}, Regis-Breitingen, Deutschland`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de&q=${encodeURIComponent(fullQuery)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'de' } });
+        if (!res.ok) throw new Error('Netzwerkfehler');
+        const data = await res.json();
+
+        if (!data || data.length === 0) {
+          feedback.className = 'text-[11px] text-amber-700 font-medium';
+          feedback.textContent = 'Adresse nicht gefunden. Du kannst die Position auch direkt auf der Karte antippen.';
+          return;
+        }
+
+        const lat = parseFloat(data[0].lat);
+        const lng = parseFloat(data[0].lon);
+        document.getElementById(target === 'flyer' ? 'flyer-lat' : 'input-lat').value = lat.toFixed(6);
+        document.getElementById(target === 'flyer' ? 'flyer-lng' : 'input-lng').value = lng.toFixed(6);
+        map.setView([lat, lng], 17);
+        setTempMarker(lat, lng);
+
+        feedback.className = 'text-[11px] text-emerald-700 font-medium';
+        feedback.textContent = `Gefunden: ${data[0].display_name.split(',').slice(0, 3).join(',')}`;
+      } catch (err) {
+        feedback.className = 'text-[11px] text-red-600 font-medium';
+        feedback.textContent = 'Adresssuche fehlgeschlagen. Bitte tippe den Punkt manuell auf der Karte an.';
+      }
+    }
+
+    async function reverseGeocodeToInput(lat, lng, target = 'poster') {
+      const feedback = document.getElementById(target === 'flyer' ? 'flyer-location-feedback' : 'location-feedback');
+      const addrInput = document.getElementById(target === 'flyer' ? 'flyer-street' : 'input-address');
+      feedback.classList.remove('hidden');
+      feedback.className = 'text-[11px] text-slate-600';
+      feedback.textContent = 'Ermittle Straßenname...';
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'de' } });
+        if (!res.ok) throw new Error('Fehler');
+        const data = await res.json();
+
+        if (data && data.address) {
+          const a = data.address;
+          const road = a.road || a.pedestrian || a.footway || a.path || '';
+          const house = a.house_number ? ` ${a.house_number}` : '';
+          const place = a.suburb || a.town || a.village || a.city || a.municipality || 'Regis-Breitingen';
+          const formatted = road ? `${road}${target === 'poster' ? house : ''}, ${place}` : `${place} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+          addrInput.value = target === 'flyer' && road ? road : formatted;
+          if (target === 'flyer') {
+            const distInput = document.getElementById('flyer-district');
+            if (!distInput.value.trim()) distInput.value = place;
+          }
+          feedback.className = 'text-[11px] text-emerald-700 font-medium';
+          feedback.textContent = 'Adresse automatisch vorgeschlagen.';
+        } else {
+          feedback.textContent = 'Koordinaten übernommen. Bitte Straße manuell ergänzen.';
+        }
+      } catch (err) {
+        feedback.className = 'text-[11px] text-amber-700';
+        feedback.textContent = 'Koordinaten übernommen (Reverse-Geocoding nicht erreichbar).';
+      }
+    }
+
+    function useGPS(fillModal = false, target = 'poster') {
+      if (!navigator.geolocation) {
+        showToast('GPS wird von deinem Browser nicht unterstützt.', 'warning');
+        return;
+      }
+      showToast('Ermittle GPS-Position...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          map.setView([lat, lng], 17);
+          setTempMarker(lat, lng);
+          if (fillModal) {
+            document.getElementById(target === 'flyer' ? 'flyer-lat' : 'input-lat').value = lat.toFixed(6);
+            document.getElementById(target === 'flyer' ? 'flyer-lng' : 'input-lng').value = lng.toFixed(6);
+            await reverseGeocodeToInput(lat, lng, target);
+          } else {
+            showToast('Standort auf Karte angezeigt.', 'success');
+          }
+        },
+        (err) => {
+          console.warn('GPS Fehler:', err);
+          showToast('GPS blockiert oder nicht verfügbar. Tippe stattdessen auf die Karte.', 'warning');
+          if (fillModal) {
+            const feedback = document.getElementById(target === 'flyer' ? 'flyer-location-feedback' : 'location-feedback');
+            feedback.classList.remove('hidden');
+            feedback.className = 'text-[11px] text-amber-700 font-medium';
+            feedback.textContent = 'GPS nicht verfügbar. Bitte Straße suchen oder Punkt auf der Karte setzen.';
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    // =========================================================================
+    // Rendering: Modus, Statistik, Karte & Liste
+    // =========================================================================
+    function updateModeUI() {
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const isActive = btn.dataset.mode === activeMode;
+        if (isActive) {
+          btn.className = 'mode-btn px-3 py-1 rounded-lg text-xs font-semibold transition bg-brand-600 text-white shadow-sm';
+        } else {
+          btn.className = 'mode-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white hover:bg-slate-700/70';
+        }
+      });
+
+      const addLabel = document.getElementById('btn-add-label');
+      const addBtn = document.getElementById('btn-add-poster');
+      const hintText = document.getElementById('map-hint-text');
+      const showFlyerForm = activeMode === 'flyer' || (activeMode === 'alle' && activeListType === 'flyer');
+
+      if (showFlyerForm) {
+        addLabel.textContent = 'Neue Flyer-Straße';
+        addBtn.className = 'px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow transition';
+        hintText.innerHTML = 'Tipp: <strong>Auf die Karte tippen</strong>, um dort eine Flyer-Straße zu erfassen.';
+      } else {
+        addLabel.textContent = 'Neues Plakat';
+        addBtn.className = 'px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 active:bg-brand-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow transition';
+        hintText.innerHTML = 'Tipp: <strong>Auf die Karte tippen</strong>, um dort ein Plakat einzutragen.';
+      }
+
+      const listSwitch = document.getElementById('list-type-switch');
+      listSwitch.classList.toggle('hidden', activeMode !== 'alle');
+
+      const posterFilters = document.getElementById('filter-status-group');
+      const flyerFilters = document.getElementById('filter-flyer-status-group');
+      const showingFlyerList = activeMode === 'flyer' || (activeMode === 'alle' && activeListType === 'flyer');
+
+      posterFilters.classList.toggle('hidden', showingFlyerList);
+      posterFilters.classList.toggle('flex', !showingFlyerList);
+      flyerFilters.classList.toggle('hidden', !showingFlyerList);
+      flyerFilters.classList.toggle('flex', showingFlyerList);
+
+      document.querySelectorAll('.list-type-btn').forEach((b) => {
+        const active = b.dataset.listType === activeListType;
+        b.className = active
+          ? 'list-type-btn py-1.5 rounded-md text-xs font-bold bg-white text-slate-800 shadow-sm transition'
+          : 'list-type-btn py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-800 transition';
+      });
+    }
+
+    function getFilteredPosters() {
+      return posters
+        .filter((p) => {
+          const matchStatus = currentStatusFilter === 'Alle' || p.status === currentStatusFilter;
+          const q = currentSearchQuery.trim().toLowerCase();
+          const matchSearch = !q ||
+            (p.address && p.address.toLowerCase().includes(q)) ||
+            (p.category && p.category.toLowerCase().includes(q)) ||
+            (p.note && p.note.toLowerCase().includes(q));
+          return matchStatus && matchSearch;
+        })
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }
+
+    function getFilteredFlyers() {
+      return flyers
+        .filter((f) => {
+          const matchStatus = currentFlyerStatusFilter === 'Alle' || f.status === currentFlyerStatusFilter;
+          const q = currentSearchQuery.trim().toLowerCase();
+          const matchSearch = !q ||
+            (f.street && f.street.toLowerCase().includes(q)) ||
+            (f.district && f.district.toLowerCase().includes(q)) ||
+            (f.note && f.note.toLowerCase().includes(q));
+          return matchStatus && matchSearch;
+        })
+        .sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''));
+    }
+
+    function renderAll() {
+      updateModeUI();
+      renderStats();
+      const filteredPosters = getFilteredPosters();
+      const filteredFlyers = getFilteredFlyers();
+      renderMarkers(filteredPosters, filteredFlyers);
+      const showFlyerList = activeMode === 'flyer' || (activeMode === 'alle' && activeListType === 'flyer');
+      if (showFlyerList) {
+        renderFlyerList(filteredFlyers);
+      } else {
+        renderList(filteredPosters);
+      }
+    }
+
+    function renderStats() {
+      let totalCount = 0;
+      let haengt = 0;
+      let beschaedigt = 0;
+      let abgehaengt = 0;
+
+      posters.forEach((p) => {
+        const c = parseInt(p.count, 10) || 1;
+        totalCount += c;
+        if (p.status === 'Hängt') haengt += c;
+        else if (p.status === 'Beschädigt / Fehlt') beschaedigt += c;
+        else if (p.status === 'Abgehängt') abgehaengt += c;
+      });
+
+      const flyerTotal = flyers.reduce((sum, f) => sum + (parseInt(f.count, 10) || 0), 0);
+
+      document.getElementById('stat-total').textContent = totalCount;
+      document.getElementById('stat-haengt').textContent = haengt;
+      document.getElementById('stat-beschaedigt').textContent = beschaedigt;
+      document.getElementById('stat-abgehaengt').textContent = abgehaengt;
+      document.getElementById('stat-flyer-streets').textContent = flyers.length;
+      document.getElementById('stat-flyer-total').textContent = flyerTotal;
+      document.getElementById('list-count-posters').textContent = posters.length;
+      document.getElementById('list-count-flyers').textContent = flyers.length;
+      document.getElementById('tab-list-count').textContent = posters.length + flyers.length;
+    }
+
+    function renderMarkers(posterList, flyerList) {
+      markersLayer.clearLayers();
+
+      if (activeMode === 'alle' || activeMode === 'plakate') {
+        posterList.forEach((p) => {
+          const cfg = STATUS_CONFIG[p.status] || STATUS_CONFIG['Hängt'];
+          const countLabel = parseInt(p.count, 10) > 1 ? parseInt(p.count, 10) : '';
+          const size = countLabel ? 30 : 24;
+
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="custom-marker" style="width:${size}px;height:${size}px;background-color:${cfg.color};">${countLabel}</div>`,
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2],
+            popupAnchor: [0, -size / 2]
+          });
+
+          const marker = L.marker([p.lat, p.lng], { icon });
+
+          const popupHtml = `
+            <div class="p-3 space-y-2 text-slate-800">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-emerald-700">Plakat</span>
+                  <div class="font-bold text-sm leading-snug">${escapeHtml(p.address)}</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${cfg.bgClass}">
+                  ${escapeHtml(p.status)}
+                </span>
+              </div>
+              <div class="text-xs text-slate-600 space-y-0.5">
+                <div><strong>Typ:</strong> ${escapeHtml(p.category)} (${parseInt(p.count, 10) || 1}x)</div>
+                <div><strong>Datum:</strong> ${escapeHtml(p.date || '-')}</div>
+                ${p.updatedBy ? `<div><strong>Team:</strong> ${escapeHtml(p.updatedBy)}</div>` : ''}
+                ${p.note ? `<div class="pt-1 text-slate-700 italic">„${escapeHtml(p.note)}“</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                <button onclick="window.cycleStatus('${p.id}')" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                  Status wechseln
+                </button>
+                <button onclick="window.editPoster('${p.id}')" class="py-1.5 px-2 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-semibold transition">
+                  Bearbeiten
+                </button>
+                <button onclick="window.requestDelete('${p.id}', 'poster')" class="py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-semibold transition">
+                  Löschen
+                </button>
+              </div>
+            </div>
+          `;
+
+          marker.bindPopup(popupHtml);
+          markersLayer.addLayer(marker);
+        });
+      }
+
+      if (activeMode === 'alle' || activeMode === 'flyer') {
+        flyerList.forEach((f) => {
+          const cfg = FLYER_STATUS_CONFIG[f.status] || FLYER_STATUS_CONFIG['Erledigt'];
+          const count = parseInt(f.count, 10) || 0;
+          const label = count > 0 ? count : 'F';
+
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="flyer-marker" style="min-width:28px;height:26px;padding:0 5px;background-color:${cfg.color};">${label}</div>`,
+            iconSize: [32, 26],
+            iconAnchor: [16, 13],
+            popupAnchor: [0, -13]
+          });
+
+          const marker = L.marker([f.lat, f.lng], { icon });
+          const dtFormatted = (f.datetime || '').replace('T', ' ');
+
+          const popupHtml = `
+            <div class="p-3 space-y-2 text-slate-800">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-indigo-700">Flyer-Straße</span>
+                  <div class="font-bold text-sm leading-snug">${escapeHtml(f.street)}</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${cfg.bgClass}">
+                  ${escapeHtml(f.status)}
+                </span>
+              </div>
+              <div class="text-xs text-slate-600 space-y-0.5">
+                ${f.district ? `<div><strong>Ortsteil:</strong> ${escapeHtml(f.district)}</div>` : ''}
+                <div><strong>Verteilte Flyer:</strong> ${count} Stk.</div>
+                <div><strong>Datum:</strong> ${escapeHtml(dtFormatted || '-')}</div>
+                ${f.updatedBy ? `<div><strong>Team:</strong> ${escapeHtml(f.updatedBy)}</div>` : ''}
+                ${f.note ? `<div class="pt-1 text-slate-700 italic">„${escapeHtml(f.note)}“</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                <button onclick="window.cycleFlyerStatus('${f.id}')" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                  Status wechseln
+                </button>
+                <button onclick="window.editFlyer('${f.id}')" class="py-1.5 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition">
+                  Bearbeiten
+                </button>
+                <button onclick="window.requestDelete('${f.id}', 'flyer')" class="py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-semibold transition">
+                  Löschen
+                </button>
+              </div>
+            </div>
+          `;
+
+          marker.bindPopup(popupHtml);
+          markersLayer.addLayer(marker);
+        });
+      }
+    }
+
+    function renderFlyerList(list) {
+      const container = document.getElementById('poster-list');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-4 text-slate-500">
+            <p class="text-sm font-semibold text-slate-600">Keine Flyer-Straßen gefunden</p>
+            <p class="text-xs mt-1">Erfasse eine Straße über „Neue Flyer-Straße“ oder durch Antippen der Karte.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map((f) => {
+        const cfg = FLYER_STATUS_CONFIG[f.status] || FLYER_STATUS_CONFIG['Erledigt'];
+        const dtFormatted = (f.datetime || '').replace('T', ' ');
+        return `
+          <article class="bg-white rounded-xl border border-indigo-200/80 p-3 shadow-xs hover:shadow-md transition space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(f.street)}</h3>
+                ${f.district ? `<span class="text-[11px] text-indigo-700 font-medium">${escapeHtml(f.district)}</span>` : ''}
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${cfg.bgClass}">
+                ${escapeHtml(f.status)}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-semibold">${parseInt(f.count, 10) || 0} Flyer</span>
+              <span>${escapeHtml(dtFormatted || '-')}</span>
+            </div>
+
+            ${f.note ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">${escapeHtml(f.note)}</p>` : ''}
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+              <button onclick="window.focusOnMap('${f.id}', 'flyer')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-semibold transition">
+                Auf Karte zeigen
+              </button>
+              <button onclick="window.cycleFlyerStatus('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                Status ändern
+              </button>
+              <button onclick="window.editFlyer('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition">
+                Bearbeiten
+              </button>
+              <button onclick="window.requestDelete('${f.id}', 'flyer')" class="ml-auto px-2.5 py-1.5 rounded-lg text-red-600 hover:bg-red-50 text-[11px] font-semibold transition">
+                Löschen
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderList(list) {
+      const container = document.getElementById('poster-list');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-4 text-slate-500">
+            <p class="text-sm font-semibold text-slate-600">Keine Plakate gefunden</p>
+            <p class="text-xs mt-1">Passe den Filter an oder erfasse ein neues Plakat über den Button oben rechts bzw. durch Antippen der Karte.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map((p) => {
+        const cfg = STATUS_CONFIG[p.status] || STATUS_CONFIG['Hängt'];
+        return `
+          <article class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs hover:shadow-md transition space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(p.address)}</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${cfg.bgClass}">
+                ${escapeHtml(p.status)}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <span class="font-medium text-slate-800">${escapeHtml(p.category)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${parseInt(p.count, 10) || 1}x</span>
+              <span>${escapeHtml(p.date || '-')}</span>
+            </div>
+
+            ${p.note ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">${escapeHtml(p.note)}</p>` : ''}
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+              <button onclick="window.focusOnMap('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-semibold transition">
+                Auf Karte zeigen
+              </button>
+              <button onclick="window.cycleStatus('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                Status ändern
+              </button>
+              <button onclick="window.editPoster('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-semibold transition">
+                Bearbeiten
+              </button>
+              <button onclick="window.requestDelete('${p.id}')" class="ml-auto px-2.5 py-1.5 rounded-lg text-red-600 hover:bg-red-50 text-[11px] font-semibold transition">
+                Löschen
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // Modal & CRUD Aktionen
+    // =========================================================================
+    function openFlyerModal(flyer = null, coords = null) {
+      const modal = document.getElementById('modal-flyer');
+      const title = document.getElementById('modal-flyer-title');
+      const feedback = document.getElementById('flyer-location-feedback');
+      feedback.classList.add('hidden');
+
+      if (flyer) {
+        title.textContent = 'Flyer-Straße bearbeiten';
+        document.getElementById('flyer-id').value = flyer.id;
+        document.getElementById('flyer-street').value = flyer.street || '';
+        document.getElementById('flyer-district').value = flyer.district || '';
+        document.getElementById('flyer-lat').value = flyer.lat;
+        document.getElementById('flyer-lng').value = flyer.lng;
+        document.getElementById('flyer-count').value = flyer.count ?? 50;
+        document.getElementById('flyer-status').value = flyer.status || 'Erledigt';
+        document.getElementById('flyer-datetime').value = flyer.datetime || getNowDateTimeLocal();
+        document.getElementById('flyer-note').value = flyer.note || '';
+      } else {
+        title.textContent = 'Neue Flyer-Straße erfassen';
+        document.getElementById('form-flyer').reset();
+        document.getElementById('flyer-id').value = '';
+        document.getElementById('flyer-district').value = 'Regis-Breitingen';
+        document.getElementById('flyer-count').value = 50;
+        document.getElementById('flyer-status').value = 'Erledigt';
+        document.getElementById('flyer-datetime').value = getNowDateTimeLocal();
+        if (coords) {
+          document.getElementById('flyer-lat').value = coords.lat.toFixed(6);
+          document.getElementById('flyer-lng').value = coords.lng.toFixed(6);
+        } else {
+          document.getElementById('flyer-lat').value = REGIS_CENTER[0].toFixed(6);
+          document.getElementById('flyer-lng').value = REGIS_CENTER[1].toFixed(6);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFlyerModal() {
+      const modal = document.getElementById('modal-flyer');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      clearTempMarker();
+    }
+
+    function openPosterModal(poster = null, coords = null) {
+      const modal = document.getElementById('modal-poster');
+      const title = document.getElementById('modal-title');
+      const feedback = document.getElementById('location-feedback');
+      feedback.classList.add('hidden');
+
+      if (poster) {
+        title.textContent = 'Plakat bearbeiten';
+        document.getElementById('input-id').value = poster.id;
+        document.getElementById('input-address').value = poster.address || '';
+        document.getElementById('input-lat').value = poster.lat;
+        document.getElementById('input-lng').value = poster.lng;
+        document.getElementById('input-category').value = poster.category || 'A1';
+        document.getElementById('input-count').value = poster.count || 1;
+        document.getElementById('input-status').value = poster.status || 'Hängt';
+        document.getElementById('input-date').value = poster.date || getTodayISO();
+        document.getElementById('input-note').value = poster.note || '';
+      } else {
+        title.textContent = 'Neues Plakat erfassen';
+        document.getElementById('form-poster').reset();
+        document.getElementById('input-id').value = '';
+        document.getElementById('input-count').value = 1;
+        document.getElementById('input-category').value = 'A1';
+        document.getElementById('input-status').value = 'Hängt';
+        document.getElementById('input-date').value = getTodayISO();
+        if (coords) {
+          document.getElementById('input-lat').value = coords.lat.toFixed(6);
+          document.getElementById('input-lng').value = coords.lng.toFixed(6);
+        } else {
+          document.getElementById('input-lat').value = REGIS_CENTER[0].toFixed(6);
+          document.getElementById('input-lng').value = REGIS_CENTER[1].toFixed(6);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePosterModal() {
+      const modal = document.getElementById('modal-poster');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      clearTempMarker();
+    }
+
+    // Globale Handler für Inline-Popup & Listen-Buttons
+    window.cycleStatus = function(id) {
+      const item = posters.find((p) => p.id === id);
+      if (!item) return;
+      const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG['Hängt'];
+      item.status = cfg.next;
+      if (window.cloudSync?.enabled) window.cloudSync.savePoster(item);
+      renderAll();
+      showToast(`Status geändert auf „${item.status}“`, 'success');
+    };
+
+    window.cycleFlyerStatus = function(id) {
+      const item = flyers.find((f) => f.id === id);
+      if (!item) return;
+      const cfg = FLYER_STATUS_CONFIG[item.status] || FLYER_STATUS_CONFIG['Erledigt'];
+      item.status = cfg.next;
+      if (window.cloudSync?.enabled) window.cloudSync.saveFlyer(item);
+      renderAll();
+      showToast(`Flyer-Status geändert auf „${item.status}“`, 'success');
+    };
+
+    window.editPoster = function(id) {
+      const item = posters.find((p) => p.id === id);
+      if (!item) return;
+      map.closePopup();
+      openPosterModal(item);
+    };
+
+    window.editFlyer = function(id) {
+      const item = flyers.find((f) => f.id === id);
+      if (!item) return;
+      map.closePopup();
+      openFlyerModal(item);
+    };
+
+    window.requestDelete = function(id, type = 'poster') {
+      pendingDeleteType = type;
+      const list = type === 'flyer' ? flyers : posters;
+      const item = list.find((x) => x.id === id);
+      if (!item) return;
+      pendingDeleteId = id;
+      const name = type === 'flyer' ? item.street : item.address;
+      document.getElementById('confirm-text').textContent = `Möchtest du „${name}“ wirklich löschen?`;
+      const modal = document.getElementById('modal-confirm');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.focusOnMap = function(id, type = 'poster') {
+      const list = type === 'flyer' ? flyers : posters;
+      const item = list.find((x) => x.id === id);
+      if (!item) return;
+      // Auf Mobile zur Karten-Ansicht wechseln
+      if (window.innerWidth < 1024) {
+        switchMobileTab('map');
+      }
+      setTimeout(() => {
+        map.invalidateSize();
+        map.setView([item.lat, item.lng], 17);
+        markersLayer.eachLayer((layer) => {
+          const pos = layer.getLatLng();
+          if (Math.abs(pos.lat - item.lat) < 0.00001 && Math.abs(pos.lng - item.lng) < 0.00001) {
+            layer.openPopup();
+          }
+        });
+      }, 100);
+    };
+
+    // =========================================================================
+    // Mobile Tab Switcher
+    // =========================================================================
+    function switchMobileTab(tab) {
+      const panelMap = document.getElementById('panel-map');
+      const panelList = document.getElementById('panel-list');
+      const tabMap = document.getElementById('tab-map');
+      const tabList = document.getElementById('tab-list');
+
+      if (tab === 'map') {
+        panelMap.classList.remove('hidden');
+        panelList.classList.add('hidden');
+        panelList.classList.remove('flex');
+        tabMap.className = 'flex-1 py-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 bg-brand-50/40 flex items-center justify-center gap-1.5';
+        tabList.className = 'flex-1 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center justify-center gap-1.5';
+        setTimeout(() => map.invalidateSize(), 100);
+      } else {
+        panelMap.classList.add('hidden');
+        panelList.classList.remove('hidden');
+        panelList.classList.add('flex');
+        tabList.className = 'flex-1 py-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 bg-brand-50/40 flex items-center justify-center gap-1.5';
+        tabMap.className = 'flex-1 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center justify-center gap-1.5';
+      }
+    }
+
+    // =========================================================================
+    // Export (CSV / JSON) & Import (JSON)
+    // =========================================================================
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const header = ['Straße / Ort', 'Kategorie / Motiv', 'Anzahl', 'Status', 'Datum', 'Notiz', 'Breitengrad', 'Längengrad'];
+      const rows = posters.map((p) => [
+        p.address, p.category, p.count, p.status, p.date, p.note || '', p.lat, p.lng
+      ].map((val) => `"${String(val).replace(/"/g, '""')}"`).join(';'));
+      // UTF-8 BOM für Excel-Kompatibilität
+      const csv = '\uFEFF' + [header.join(';'), ...rows].join('\r\n');
+      downloadFile(csv, `plakate-regis-breitingen-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Plakate CSV wurde heruntergeladen.', 'success');
+    }
+
+    function exportFlyerCSV() {
+      const header = ['Straße', 'Ortsteil', 'Anzahl Flyer', 'Status', 'Datum & Uhrzeit', 'Notiz', 'Breitengrad', 'Längengrad'];
+      const rows = flyers.map((f) => [
+        f.street, f.district || '', f.count, f.status, (f.datetime || '').replace('T', ' '), f.note || '', f.lat, f.lng
+      ].map((val) => `"${String(val).replace(/"/g, '""')}"`).join(';'));
+      const csv = '\uFEFF' + [header.join(';'), ...rows].join('\r\n');
+      downloadFile(csv, `flyer-strassen-regis-breitingen-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Flyer-CSV wurde heruntergeladen.', 'success');
+    }
+
+    function exportJSON() {
+      const backup = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        posters,
+        flyers
+      };
+      const json = JSON.stringify(backup, null, 2);
+      downloadFile(json, `wahlkampf-backup-regis-breitingen-${getTodayISO()}.json`, 'application/json');
+      showToast('Gesamt-Backup (JSON) wurde heruntergeladen.', 'success');
+    }
+
+    // =========================================================================
+    // Event-Listener registrieren
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      initMap();
+      renderAll();
+
+      // Modus-Umschalter (Alle / Plakate / Flyer)
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMode = btn.dataset.mode;
+          if (activeMode === 'plakate') activeListType = 'plakate';
+          if (activeMode === 'flyer') activeListType = 'flyer';
+          renderAll();
+        });
+      });
+
+      // Listen-Umschalter im Modus "Alle"
+      document.querySelectorAll('.list-type-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeListType = btn.dataset.listType;
+          renderAll();
+        });
+      });
+
+      // Mobile Tabs
+      document.getElementById('tab-map').addEventListener('click', () => switchMobileTab('map'));
+      document.getElementById('tab-list').addEventListener('click', () => switchMobileTab('list'));
+
+      // Header Buttons
+      document.getElementById('btn-add-poster').addEventListener('click', () => {
+        const showFlyerForm = activeMode === 'flyer' || (activeMode === 'alle' && activeListType === 'flyer');
+        if (showFlyerForm) openFlyerModal(null);
+        else openPosterModal(null);
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', closePosterModal);
+      document.getElementById('btn-cancel-modal').addEventListener('click', closePosterModal);
+      document.getElementById('btn-close-flyer-modal').addEventListener('click', closeFlyerModal);
+      document.getElementById('btn-cancel-flyer-modal').addEventListener('click', closeFlyerModal);
+
+      // Map GPS Button
+      document.getElementById('btn-map-gps').addEventListener('click', () => useGPS(false));
+
+      // Form GPS & Address Search (Plakate)
+      document.getElementById('btn-gps-fill').addEventListener('click', () => useGPS(true, 'poster'));
+      document.getElementById('btn-search-address').addEventListener('click', () => {
+        const q = document.getElementById('input-address').value.trim();
+        if (!q) {
+          showToast('Bitte gib zuerst eine Straße oder einen Ort ein.', 'warning');
+          return;
+        }
+        geocodeAddress(q, 'poster');
+      });
+
+      // Form GPS & Address Search (Flyer)
+      document.getElementById('btn-flyer-gps').addEventListener('click', () => useGPS(true, 'flyer'));
+      document.getElementById('btn-flyer-search').addEventListener('click', () => {
+        const q = document.getElementById('flyer-street').value.trim();
+        if (!q) {
+          showToast('Bitte gib zuerst einen Straßennamen ein.', 'warning');
+          return;
+        }
+        geocodeAddress(q, 'flyer');
+      });
+
+      // Form Submit (Plakat)
+      document.getElementById('form-poster').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('input-id').value;
+        const entry = {
+          id: id || `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          address: document.getElementById('input-address').value.trim(),
+          lat: parseFloat(document.getElementById('input-lat').value),
+          lng: parseFloat(document.getElementById('input-lng').value),
+          category: document.getElementById('input-category').value.trim() || 'A1',
+          count: Math.max(1, parseInt(document.getElementById('input-count').value, 10) || 1),
+          status: document.getElementById('input-status').value,
+          date: document.getElementById('input-date').value || getTodayISO(),
+          note: document.getElementById('input-note').value.trim()
+        };
+
+        if (isNaN(entry.lat) || isNaN(entry.lng)) {
+          showToast('Ungültige Koordinaten. Bitte Straße suchen oder Karte antippen.', 'error');
+          return;
+        }
+
+        if (id) {
+          const idx = posters.findIndex((p) => p.id === id);
+          if (idx !== -1) posters[idx] = entry;
+          showToast('Plakat aktualisiert.', 'success');
+        } else {
+          posters.push(entry);
+          showToast('Neues Plakat gespeichert.', 'success');
+        }
+
+        if (window.cloudSync?.enabled) window.cloudSync.savePoster(entry);
+        renderAll();
+        closePosterModal();
+        map.setView([entry.lat, entry.lng], Math.max(map.getZoom(), 15));
+      });
+
+      // Form Submit (Flyer)
+      document.getElementById('form-flyer').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('flyer-id').value;
+        const entry = {
+          id: id || `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          street: document.getElementById('flyer-street').value.trim(),
+          district: document.getElementById('flyer-district').value.trim(),
+          lat: parseFloat(document.getElementById('flyer-lat').value),
+          lng: parseFloat(document.getElementById('flyer-lng').value),
+          count: Math.max(0, parseInt(document.getElementById('flyer-count').value, 10) || 0),
+          status: document.getElementById('flyer-status').value,
+          datetime: document.getElementById('flyer-datetime').value || getNowDateTimeLocal(),
+          note: document.getElementById('flyer-note').value.trim()
+        };
+
+        if (isNaN(entry.lat) || isNaN(entry.lng)) {
+          showToast('Ungültige Koordinaten. Bitte Straße suchen oder Karte antippen.', 'error');
+          return;
+        }
+
+        if (id) {
+          const idx = flyers.findIndex((f) => f.id === id);
+          if (idx !== -1) flyers[idx] = entry;
+          showToast('Flyer-Straße aktualisiert.', 'success');
+        } else {
+          flyers.push(entry);
+          showToast('Neue Flyer-Straße gespeichert.', 'success');
+        }
+
+        if (window.cloudSync?.enabled) window.cloudSync.saveFlyer(entry);
+        renderAll();
+        closeFlyerModal();
+        map.setView([entry.lat, entry.lng], Math.max(map.getZoom(), 15));
+      });
+
+      // Filter: Search
+      document.getElementById('filter-search').addEventListener('input', (e) => {
+        currentSearchQuery = e.target.value;
+        renderAll();
+      });
+
+      // Filter: Status Buttons (Plakate)
+      document.querySelectorAll('.status-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentStatusFilter = btn.dataset.status;
+          document.querySelectorAll('.status-filter-btn').forEach((b) => {
+            const isActive = b.dataset.status === currentStatusFilter;
+            b.classList.toggle('ring-2', isActive);
+            b.classList.toggle('ring-offset-1', isActive);
+            b.classList.toggle('ring-slate-800', isActive);
+          });
+          renderAll();
+        });
+      });
+
+      // Filter: Status Buttons (Flyer)
+      document.querySelectorAll('.flyer-status-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentFlyerStatusFilter = btn.dataset.fstatus;
+          document.querySelectorAll('.flyer-status-filter-btn').forEach((b) => {
+            const isActive = b.dataset.fstatus === currentFlyerStatusFilter;
+            b.classList.toggle('ring-2', isActive);
+            b.classList.toggle('ring-offset-1', isActive);
+            b.classList.toggle('ring-slate-800', isActive);
+          });
+          renderAll();
+        });
+      });
+
+      // Export Modal
+      const exportModal = document.getElementById('modal-export');
+      document.getElementById('btn-export-menu').addEventListener('click', () => {
+        exportModal.classList.remove('hidden');
+        exportModal.classList.add('flex');
+      });
+      document.getElementById('btn-close-export').addEventListener('click', () => {
+        exportModal.classList.add('hidden');
+        exportModal.classList.remove('flex');
+      });
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.getElementById('btn-export-flyer-csv').addEventListener('click', exportFlyerCSV);
+      document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (Array.isArray(imported)) {
+              // Abwärtskompatibilität für alte Backups (nur Plakate)
+              posters = imported;
+              showToast(`${posters.length} Plakat-Einträge (altes Format) importiert.`, 'success');
+            } else if (imported && (Array.isArray(imported.posters) || Array.isArray(imported.flyers))) {
+              if (Array.isArray(imported.posters)) posters = imported.posters;
+              if (Array.isArray(imported.flyers)) flyers = imported.flyers;
+              showToast(`Importiert: ${posters.length} Plakate & ${flyers.length} Flyer-Straßen.`, 'success');
+            } else {
+              throw new Error('Ungültiges Format');
+            }
+            saveData();
+            renderAll();
+            exportModal.classList.add('hidden');
+            exportModal.classList.remove('flex');
+          } catch (err) {
+            showToast('Die JSON-Datei konnte nicht gelesen werden.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Confirm Delete Modal
+      const confirmModal = document.getElementById('modal-confirm');
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        pendingDeleteId = null;
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        if (pendingDeleteId) {
+          if (pendingDeleteType === 'flyer') {
+            flyers = flyers.filter((f) => f.id !== pendingDeleteId);
+            if (window.cloudSync?.enabled) window.cloudSync.deleteFlyer(pendingDeleteId);
+          } else {
+            posters = posters.filter((p) => p.id !== pendingDeleteId);
+            if (window.cloudSync?.enabled) window.cloudSync.deletePoster(pendingDeleteId);
+          }
+          renderAll();
+          map.closePopup();
+          showToast('Eintrag gelöscht.', 'info');
+        }
+        pendingDeleteId = null;
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+      });
+
+      // Fenstergröße geändert -> Leaflet neu berechnen
+      window.addEventListener('resize', () => {
+        if (map) map.invalidateSize();
+      });
+    });
+  </script>
+</body>
+</html>
