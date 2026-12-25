@@ -663,6 +663,10 @@
     </div>
   </div>
 
+  <!-- EmailJS für Bestätigungsmails -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script>emailjs.init({ publicKey: 'c8aCdWU0YnayRDkwZ' });</script>
+
   <!-- Firebase Cloud-Sync & Auth -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -734,7 +738,7 @@
                     ${isAdmin ? 'Admin' : 'Benutzer'}
                   </span>
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isBlocked ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">
-                    ${isBlocked ? 'Gesperrt' : 'Aktiv'}
+                    ${isBlocked ? 'Gesperrt' : (u.status === 'pending' ? 'Wartet auf Freigabe' : 'Aktiv')}
                   </span>
                 </div>
                 <div class="text-xs text-slate-500 truncate mt-0.5">${esc(u.email || 'Keine E-Mail')}</div>
@@ -744,6 +748,7 @@
                   class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">
                   ${isAdmin ? 'Zu Benutzer' : 'Zu Admin'}
                 </button>
+                ${u.status === 'pending' ? `<button type="button" data-action="approve" data-uid="${esc(u.uid)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">Freischalten + Mail</button>` : ''}
                 <button type="button" data-action="toggle-block" data-uid="${esc(u.uid)}"
                   ${isMe ? 'disabled' : ''}
                   class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition ${isMe ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400' : (isBlocked ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-red-50 hover:bg-red-100 text-red-600')}">
@@ -771,6 +776,22 @@
               ...target,
               role: target.role === 'admin' ? 'user' : 'admin'
             });
+          } else if (action === 'approve') {
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), { ...target, status: 'active' });
+            try {
+              await emailjs.send('service_0x0ke3j', 'template_05jjgvp', {
+                to_email: target.email || '',
+                to_name: target.name || ''
+              });
+              if (typeof window.showToastMessage === 'function') {
+                window.showToastMessage('Freigeschaltet – Bestätigungsmail an ' + (target.email || '') + ' gesendet.', 'success');
+              }
+            } catch (e) {
+              console.error('EmailJS-Fehler:', e);
+              if (typeof window.showToastMessage === 'function') {
+                window.showToastMessage('Freigeschaltet, aber die Bestätigungsmail konnte nicht gesendet werden.', 'warning');
+              }
+            }
           } else if (action === 'toggle-block') {
             await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), {
               ...target,
@@ -949,9 +970,10 @@
             errEl.classList.remove('hidden');
             return;
           }
-          // Erster Nutzer in der Datenbank wird automatisch Administrator
-          const role = existing ? existing.role : (usersSnap.empty ? 'admin' : 'user');
-          const status = existing ? existing.status : 'active';
+          // Admin ist fest hinterlegt: Sven Oberreich
+          const ADMIN_EMAIL = 'herr.stern.mail@gmail.com';
+          const role = email === ADMIN_EMAIL ? 'admin' : (existing && existing.role === 'admin' && existing.email !== ADMIN_EMAIL ? 'admin' : 'user');
+          const status = email === ADMIN_EMAIL ? 'active' : (existing ? existing.status : 'pending');
 
           await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid), {
             uid: currentUser.uid,
@@ -962,6 +984,11 @@
             updatedAt: new Date().toISOString()
           });
 
+          if (status === 'pending') {
+            errEl.textContent = 'Danke für deine Registrierung! Sven muss dich erst freischalten. Du bekommst eine Bestätigungsmail, sobald du freigegeben bist.';
+            errEl.classList.remove('hidden');
+            return;
+          }
           currentUserName = name;
           currentUserEmail = email;
           currentUserRole = role;
