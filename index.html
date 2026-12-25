@@ -1130,6 +1130,20 @@
 
       markersLayer = L.layerGroup().addTo(map);
 
+      // No-go-Areas: 50 m Radius, keine Plakate
+      const NO_GO_AREAS = [
+        { name: 'Rathaus (Rathausstraße 25)', lat: 51.08937, lng: 12.44704 },
+        { name: 'Oberschule (Schulstraße 9)', lat: 51.08922, lng: 12.44313 },
+        { name: 'Sporthalle (Am Stadion 29)', lat: 51.09104, lng: 12.43578 },
+        { name: 'Stadtbibliothek (Heinrich-Pestalozzi-Straße 1)', lat: 51.08595, lng: 12.43118 },
+        { name: 'Sportplatz Ramsdorf (Am Bergholz 8a)', lat: 51.08972, lng: 12.37935 }
+      ];
+      NO_GO_AREAS.forEach((a) => {
+        L.circle([a.lat, a.lng], {
+          radius: 50, color: '#dc2626', weight: 2, fillColor: '#dc2626', fillOpacity: 0.25
+        }).addTo(map).bindPopup('No-go-Area (50 m): ' + a.name + '<br>Hier keine Plakate aufhängen.');
+      });
+
       // Klick auf die Karte -> passendes Formular je nach Modus öffnen
       map.on('click', async (e) => {
         const { lat, lng } = e.latlng;
