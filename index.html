@@ -672,7 +672,15 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'regis-breitingen-wahlkampf';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const firebaseConfig = {
+  apiKey: "AIzaSyDqwLrCSK6n1Qqr4kwCAPoTJqozRYTH7s8",
+  authDomain: "wahlkampf-regis.firebaseapp.com",
+  projectId: "wahlkampf-regis",
+  storageBucket: "wahlkampf-regis.firebasestorage.app",
+  messagingSenderId: "87485383427",
+  appId: "1:87485383427:web:f1ddd0a8b65c5c3fa19f36",
+  measurementId: "G-8G7DNT8NZF"
+};
 
     let db = null;
     let auth = null;
