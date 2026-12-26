@@ -156,6 +156,15 @@
           <span class="hidden sm:inline">Aktualisieren</span>
         </button>
 
+        <button id="btn-recommend" type="button" title="Empfohlene Zonen für neue Plakate anzeigen"
+          class="px-2.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium flex items-center gap-1.5 transition border border-emerald-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-5.5-7-11a7 7 0 1114 0c0 5.5-7 11-7 11z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span class="hidden sm:inline">Empfehlungen</span>
+        </button>
+
         <button id="btn-rules" type="button" title="Regeln für Plakate und Flyer"
           class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -714,6 +723,26 @@
           <li><strong>Regeln-Button</strong> oben in der Kopfzeile: alle Regeln für Plakate und Flyer auf einen Blick.</li>
         </ul>
         <button id="btn-welcome-ok" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">Los geht's</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Empfehlungen -->
+  <div id="modal-recommend" class="fixed inset-0 z-[1250] hidden items-end sm:items-center justify-center bg-slate-900/70 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-emerald-50 flex-shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Empfohlene Zonen für Plakate</h2>
+          <p id="recommend-subtitle" class="text-[11px] text-slate-600">Grüne Kreise auf der Karte = Lücken ohne Plakate in deiner Nähe.</p>
+        </div>
+        <button id="btn-close-recommend" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="recommend-list" class="p-4 space-y-2.5 overflow-y-auto custom-scroll flex-1 bg-slate-50"></div>
+      <div class="p-4 border-t border-slate-200 flex-shrink-0 flex gap-2">
+        <button id="btn-recommend-off" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">Empfehlungen ausblenden</button>
+        <button id="btn-recommend-ok" type="button" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">Auf Karte ansehen</button>
       </div>
     </div>
   </div>
@@ -1416,6 +1445,9 @@
     let map;
     let markersLayer;
     let tempMarker = null;
+    let NO_GO_AREAS = [];
+    let recommendLayer = null;
+    let recommendationsActive = false;
     let pendingDeleteId = null;
     let pendingDeleteType = 'poster'; // 'poster' | 'flyer'
 
@@ -1503,7 +1535,7 @@
       markersLayer = L.layerGroup().addTo(map);
 
       // No-go-Areas: 50 m Radius, keine Plakate
-      const NO_GO_AREAS = [
+      NO_GO_AREAS = [
         { name: 'Rathaus (Rathausstraße 25)', lat: 51.08937, lng: 12.44704 },
         { name: 'Oberschule (Schulstraße 9)', lat: 51.08922, lng: 12.44313 },
         { name: 'Sporthalle (Am Stadion 29)', lat: 51.09104, lng: 12.43578 },
@@ -2263,6 +2295,141 @@
       document.getElementById('btn-cancel-flyer-modal').addEventListener('click', closeFlyerModal);
 
       // Map GPS Button
+
+      // =====================================================================
+      // Empfehlungen: Lücken für neue Plakate rund um den Standort
+      // =====================================================================
+      function haversineM(lat1, lng1, lat2, lng2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+      }
+      function offsetLatLng(lat, lng, distM, bearingDeg) {
+        const R = 6371000;
+        const d = distM / R;
+        const br = bearingDeg * Math.PI / 180;
+        const la1 = lat * Math.PI / 180;
+        const lo1 = lng * Math.PI / 180;
+        const la2 = Math.asin(Math.sin(la1) * Math.cos(d) + Math.cos(la1) * Math.sin(d) * Math.cos(br));
+        const lo2 = lo1 + Math.atan2(Math.sin(br) * Math.sin(d) * Math.cos(la1), Math.cos(d) - Math.sin(la1) * Math.sin(la2));
+        return [la2 * 180 / Math.PI, lo2 * 180 / Math.PI];
+      }
+      function fmtDist(m) {
+        return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+      }
+      function computeRecommendations(originLat, originLng) {
+        const hanging = posters.filter((x) => x.status === 'Hängt' && isFinite(x.lat) && isFinite(x.lng));
+        const candidates = [{ lat: originLat, lng: originLng, dist: 0 }];
+        [200, 400, 600, 900, 1200].forEach((ring) => {
+          for (let i = 0; i < 8; i++) {
+            const [lat, lng] = offsetLatLng(originLat, originLng, ring, i * 45);
+            candidates.push({ lat, lng, dist: ring });
+          }
+        });
+        const scored = candidates.map((c) => {
+          let nearest = Infinity;
+          let nearby = 0;
+          hanging.forEach((x) => {
+            const d = haversineM(c.lat, c.lng, x.lat, x.lng);
+            if (d < nearest) nearest = d;
+            if (d <= 300) nearby += (x.count || 1);
+          });
+          const inNoGo = NO_GO_AREAS.some((a) => haversineM(c.lat, c.lng, a.lat, a.lng) <= 170);
+          const farFromRegis = haversineM(c.lat, c.lng, REGIS_CENTER[0], REGIS_CENTER[1]) > 4000;
+          const gap = hanging.length ? Math.min(nearest, 800) : 400;
+          const score = gap - c.dist * 0.35 - nearby * 40;
+          return { ...c, nearest, nearby, inNoGo, farFromRegis, score };
+        }).filter((c) => !c.inNoGo && !c.farFromRegis);
+        scored.sort((a, b) => b.score - a.score);
+        const picked = [];
+        for (const c of scored) {
+          if (picked.length >= 5) break;
+          if (picked.some((x) => haversineM(c.lat, c.lng, x.lat, x.lng) < 250)) continue;
+          picked.push(c);
+        }
+        return { picked, hangingCount: hanging.length };
+      }
+      function clearRecommendations() {
+        if (recommendLayer) { map.removeLayer(recommendLayer); recommendLayer = null; }
+        recommendationsActive = false;
+        const m = document.getElementById('modal-recommend');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      }
+      function showRecommendations(originLat, originLng, usedFallback) {
+        const { picked, hangingCount } = computeRecommendations(originLat, originLng);
+        if (recommendLayer) map.removeLayer(recommendLayer);
+        recommendLayer = L.layerGroup().addTo(map);
+        recommendationsActive = true;
+        const dirs = ['nördlich', 'nordöstlich', 'östlich', 'südöstlich', 'südlich', 'südwestlich', 'westlich', 'nordwestlich'];
+        const listEl = document.getElementById('recommend-list');
+        document.getElementById('recommend-subtitle').textContent =
+          (usedFallback ? 'Kein GPS – Empfehlungen rund um die Ortsmitte. ' : 'Empfehlungen rund um deinen Standort. ') +
+          (hangingCount ? hangingCount + ' Plakate hängen bereits.' : 'Noch keine Plakate eingetragen – gute Startzonen:');
+        if (!picked.length) {
+          listEl.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">Keine geeignete Zone gefunden (No-go-Areas / zu weit von Regis-Breitingen).</p>';
+        } else {
+          listEl.innerHTML = picked.map((c, i) => {
+            const reason = hangingCount
+              ? (c.nearest >= 400 ? 'Große Lücke: nächstes Plakat ' + fmtDist(c.nearest) + ' entfernt.'
+                 : 'Lücke: nächstes Plakat ' + fmtDist(c.nearest) + ' entfernt, ' + c.nearby + ' Plakate im Umkreis von 300 m.')
+              : 'Noch keine Plakate in der Nähe – hier lohnt sich der Anfang.';
+            c.reason = reason;
+            return '<div class="bg-white rounded-xl border border-emerald-200 p-3 flex items-center justify-between gap-2.5 shadow-xs">' +
+              '<div class="min-w-0"><div class="text-sm font-bold text-slate-800">Zone ' + (i + 1) + ' · ' + fmtDist(c.dist) + ' entfernt</div>' +
+              '<div class="text-xs text-slate-500 mt-0.5">' + reason + '</div></div>' +
+              '<button type="button" data-rec="' + i + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex-shrink-0 transition">Auf Karte zeigen</button></div>';
+          }).join('');
+          picked.forEach((c, i) => {
+            L.circle([c.lat, c.lng], {
+              radius: 120, color: '#059669', weight: 2, dashArray: '6 6',
+              fillColor: '#10b981', fillOpacity: 0.18
+            }).addTo(recommendLayer).bindPopup(
+              '<strong>Empfohlene Zone ' + (i + 1) + '</strong><br>' +
+              fmtDist(c.dist) + ' von deinem Standort<br>' + c.reason +
+              '<br>Keine No-go-Area. Karte antippen, um dort ein Plakat einzutragen.');
+          });
+          listEl.querySelectorAll('button[data-rec]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const c = picked[Number(btn.dataset.rec)];
+              const m = document.getElementById('modal-recommend');
+              m.classList.add('hidden'); m.classList.remove('flex');
+              map.setView([c.lat, c.lng], 16);
+            });
+          });
+        }
+        const m = document.getElementById('modal-recommend');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      }
+      document.getElementById('btn-recommend').addEventListener('click', () => {
+        if (recommendationsActive) { clearRecommendations(); showToast('Empfehlungen ausgeblendet.', 'info'); return; }
+        if (!navigator.geolocation) {
+          showToast('Kein GPS verfügbar – Empfehlungen rund um die Ortsmitte.', 'warning');
+          showRecommendations(REGIS_CENTER[0], REGIS_CENTER[1], true);
+          return;
+        }
+        showToast('Ermittle GPS-Position für Empfehlungen...', 'info');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => showRecommendations(pos.coords.latitude, pos.coords.longitude, false),
+          () => {
+            showToast('GPS nicht verfügbar – Empfehlungen rund um die Ortsmitte.', 'warning');
+            showRecommendations(REGIS_CENTER[0], REGIS_CENTER[1], true);
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+      document.getElementById('btn-close-recommend').addEventListener('click', () => {
+        const m = document.getElementById('modal-recommend');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      });
+      document.getElementById('btn-recommend-ok').addEventListener('click', () => {
+        const m = document.getElementById('modal-recommend');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      });
+      document.getElementById('btn-recommend-off').addEventListener('click', clearRecommendations);
+
       document.getElementById('btn-map-gps').addEventListener('click', () => useGPS(false));
 
       // Form GPS & Address Search (Plakate)
