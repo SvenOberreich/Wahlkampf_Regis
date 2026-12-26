@@ -148,6 +148,14 @@
           <span id="header-user-name" class="truncate">Anmelden...</span>
         </button>
 
+        <button id="btn-rules" type="button" title="Regeln für Plakate und Flyer"
+          class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          <span class="hidden sm:inline">Regeln</span>
+        </button>
+
         <button id="btn-export-menu" type="button" title="Export & Backup"
           class="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -617,28 +625,47 @@
         <h2 class="text-base font-bold">Team-Login &amp; Registrierung</h2>
         <p class="text-xs text-slate-300 mt-0.5">Wahlkampf-Tracker · Regis-Breitingen</p>
       </div>
-      <form id="form-login" class="p-5 space-y-3.5">
-        <p class="text-xs text-slate-600 leading-relaxed">
-          Melde dich mit Name und <strong>gültiger E-Mail-Adresse</strong> an. Der erste registrierte Nutzer wird automatisch als <strong>Administrator</strong> eingerichtet.
+      <div class="px-5 pt-4">
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+          <button id="tab-login" type="button" class="py-1.5 rounded-lg text-xs font-semibold transition bg-white shadow text-slate-800">Einloggen</button>
+          <button id="tab-register" type="button" class="py-1.5 rounded-lg text-xs font-semibold transition text-slate-500">Registrieren</button>
+        </div>
+      </div>
+      <form id="form-login" class="p-5 space-y-3.5" novalidate>
+        <p id="login-intro" class="text-xs text-slate-600 leading-relaxed">
+          Melde dich mit deiner <strong>E-Mail-Adresse und deinem Passwort</strong> an.
         </p>
-        <div>
+        <div id="login-name-box" class="hidden">
           <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1">Dein Name (z. B. Max M.)</label>
-          <input id="login-username" type="text" required minlength="2" maxlength="32" placeholder="Name eingeben..."
+          <input id="login-username" type="text" minlength="2" maxlength="32" placeholder="Name eingeben..." autocomplete="name"
             class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
         <div>
-          <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Gültige E-Mail-Adresse</label>
-          <input id="login-email" type="email" required placeholder="name@beispiel.de"
+          <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">E-Mail-Adresse</label>
+          <input id="login-email" type="email" required placeholder="name@beispiel.de" autocomplete="email"
+            class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Passwort</label>
+          <input id="login-password" type="password" required minlength="6" placeholder="Mindestens 6 Zeichen" autocomplete="current-password"
             class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
           <p id="login-error" class="hidden text-[11px] text-red-600 font-medium mt-1"></p>
+          <p id="login-info" class="hidden text-[11px] text-emerald-700 font-medium mt-1"></p>
         </div>
-        <div id="login-userid-box" class="hidden text-[10px] text-slate-500 bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-200 break-all">
-          Geräte-ID: <span id="login-userid-text" class="font-mono"></span>
+        <div id="login-forgot-box" class="text-right">
+          <button id="btn-forgot-password" type="button" class="text-[11px] font-semibold text-brand-700 hover:underline">Passwort vergessen?</button>
         </div>
-        <button type="submit"
-          class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">
-          Anmelden &amp; Synchronisieren
+        <button id="btn-login-submit" type="submit"
+          class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold shadow transition">
+          Einloggen
         </button>
+        <div id="login-logout-box" class="hidden border-t border-slate-200 pt-3">
+          <p class="text-[11px] text-slate-500 mb-2">Angemeldet als <span id="login-current-user" class="font-semibold text-slate-700"></span></p>
+          <button id="btn-logout" type="button"
+            class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
+            Abmelden
+          </button>
+        </div>
       </form>
     </div>
   </div>
@@ -663,6 +690,64 @@
     </div>
   </div>
 
+  <!-- MODAL: Willkommen -->
+  <div id="modal-welcome" class="fixed inset-0 z-[1250] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-brand-600 px-5 py-4 text-white">
+        <h2 id="welcome-title" class="text-base font-bold">Willkommen!</h2>
+        <p class="text-xs text-emerald-100 mt-0.5">Wahlkampf-Tracker · Regis-Breitingen</p>
+      </div>
+      <div class="p-5 space-y-3 text-sm text-slate-700 leading-relaxed">
+        <p>Schön, dass du dabei bist. Die wichtigsten Handgriffe:</p>
+        <ul class="space-y-2 text-[13px]">
+          <li><strong>Karte antippen</strong> = neuen Eintrag anlegen (Plakat oder Flyer-Straße).</li>
+          <li><strong>Rote Kreise</strong> sind No-go-Areas: 50 m um Rathaus, Oberschule, Sporthalle, Stadtbibliothek und Sportplatz Ramsdorf — dort keine Plakate.</li>
+          <li><strong>GPS-Button</strong> unten rechts zeigt deinen aktuellen Standort auf der Karte.</li>
+          <li><strong>Regeln-Button</strong> oben in der Kopfzeile: alle Regeln für Plakate und Flyer auf einen Blick.</li>
+        </ul>
+        <button id="btn-welcome-ok" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">Los geht's</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Regeln -->
+  <div id="modal-rules" class="fixed inset-0 z-[1250] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 flex-shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Regeln für Plakate und Flyer</h2>
+          <p class="text-[11px] text-slate-600">Bitte einhalten — bei Unsicherheit Sven fragen.</p>
+        </div>
+        <button id="btn-close-rules" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm text-slate-700 leading-relaxed">
+        <div>
+          <h3 class="font-bold text-slate-800 mb-1.5">Plakate</h3>
+          <ul class="list-disc pl-5 space-y-1.5 text-[13px]">
+            <li><strong>No-go-Areas (50 m Radius, rote Kreise auf der Karte):</strong> Rathaus (Rathausstraße 25), Oberschule (Schulstraße 9), Sporthalle (Am Stadion 29), Stadtbibliothek (Heinrich-Pestalozzi-Straße 1), Sportplatz Ramsdorf (Am Bergholz 8a). Dort keine Plakate aufhängen.</li>
+            <li>Nur an erlaubten Standorten aufhängen (öffentliche Flächen / genehmigte Stellen, kein Privateigentum ohne Erlaubnis).</li>
+            <li>Beschädigte oder fehlende Plakate im Tracker entsprechend markieren, damit sie ersetzt werden können.</li>
+            <li>Jedes aufgehängte Plakat zeitnah im Tracker eintragen.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-800 mb-1.5">Flyer</h3>
+          <ul class="list-disc pl-5 space-y-1.5 text-[13px]">
+            <li>Flyer nur in Briefkästen ohne Werbeverbot-Aufkleber (z. B. „Keine Werbung“ / „Bitte keine Werbung einwerfen“) einwerfen.</li>
+            <li>Keine Flyer an Autoscheiben stecken.</li>
+            <li>Erledigte Straßen zeitnah im Tracker pflegen, damit nichts doppelt läuft.</li>
+          </ul>
+        </div>
+        <p class="text-[13px] bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Bei Unsicherheit — Standort, Erlaubnis oder Eintrag — einfach <strong>Sven fragen</strong>, statt zu raten.</p>
+        <button id="btn-rules-ok" type="button" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow transition">Verstanden</button>
+      </div>
+    </div>
+  </div>
+
   <!-- EmailJS für Bestätigungsmails -->
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>emailjs.init({ publicKey: 'c8aCdWU0YnayRDkwZ' });</script>
@@ -670,9 +755,9 @@
   <!-- Firebase Cloud-Sync & Auth -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
-      getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, getDocs
+      getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, getDocs
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'regis-breitingen-wahlkampf';
@@ -696,6 +781,12 @@
     let unsubPosters = null;
     let unsubFlyers = null;
     let unsubUsers = null;
+    let unsubOwnUser = null;
+    let currentUserStatus = '';
+    let authMode = 'login'; // 'login' | 'register'
+    let authFlowInProgress = false; // unterdrückt onAuthStateChanged während Login/Registrierung
+    let welcomeShownForUid = '';
+    const ADMIN_EMAIL = 'herr.stern.mail@gmail.com';
 
     function isValidEmail(email) {
       return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
@@ -809,38 +900,80 @@
       getUserId: () => currentUser?.uid || '',
       getUserRole: () => currentUserRole,
       savePoster: async (entry) => {
-        if (!db || !currentUser) return;
+        if (!db || !currentUser || currentUserStatus !== 'active') return;
         const payload = { ...entry, updatedBy: currentUserName || 'Unbekannt', updatedAt: new Date().toISOString() };
         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posters', entry.id), payload);
       },
       deletePoster: async (id) => {
-        if (!db || !currentUser) return;
+        if (!db || !currentUser || currentUserStatus !== 'active') return;
         await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posters', id));
       },
       saveFlyer: async (entry) => {
-        if (!db || !currentUser) return;
+        if (!db || !currentUser || currentUserStatus !== 'active') return;
         const payload = { ...entry, updatedBy: currentUserName || 'Unbekannt', updatedAt: new Date().toISOString() };
         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'flyers', entry.id), payload);
       },
       deleteFlyer: async (id) => {
-        if (!db || !currentUser) return;
+        if (!db || !currentUser || currentUserStatus !== 'active') return;
         await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'flyers', id));
       }
     };
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isRegister = mode === 'register';
+      document.getElementById('login-name-box').classList.toggle('hidden', !isRegister);
+      document.getElementById('login-forgot-box').classList.toggle('hidden', isRegister);
+      document.getElementById('login-intro').innerHTML = isRegister
+        ? 'Registriere dich mit Name, E-Mail und Passwort. Sven schaltet dich danach frei — du bekommst eine <strong>Bestätigungsmail</strong>, sobald du freigegeben bist.'
+        : 'Melde dich mit deiner <strong>E-Mail-Adresse und deinem Passwort</strong> an.';
+      document.getElementById('btn-login-submit').textContent = isRegister ? 'Registrieren' : 'Einloggen';
+      document.getElementById('login-password').setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+      const tabLogin = document.getElementById('tab-login');
+      const tabRegister = document.getElementById('tab-register');
+      tabLogin.className = 'py-1.5 rounded-lg text-xs font-semibold transition ' + (!isRegister ? 'bg-white shadow text-slate-800' : 'text-slate-500');
+      tabRegister.className = 'py-1.5 rounded-lg text-xs font-semibold transition ' + (isRegister ? 'bg-white shadow text-slate-800' : 'text-slate-500');
+    }
+
+    function showLoginMessage(text, isError) {
+      const errEl = document.getElementById('login-error');
+      const infoEl = document.getElementById('login-info');
+      errEl.classList.add('hidden');
+      infoEl.classList.add('hidden');
+      const el = isError ? errEl : infoEl;
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+
+    function authErrorText(err) {
+      const code = err?.code || '';
+      const map = {
+        'auth/email-already-in-use': 'Diese E-Mail ist bereits registriert. Bitte einloggen.',
+        'auth/invalid-credential': 'E-Mail oder Passwort ist falsch. Bitte prüfen und erneut versuchen.',
+        'auth/wrong-password': 'E-Mail oder Passwort ist falsch. Bitte prüfen und erneut versuchen.',
+        'auth/user-not-found': 'Für diese E-Mail gibt es noch kein Konto. Bitte zuerst registrieren.',
+        'auth/weak-password': 'Das Passwort ist zu schwach. Bitte mindestens 6 Zeichen verwenden.',
+        'auth/invalid-email': 'Bitte gib eine gültige E-Mail-Adresse ein (z. B. name@beispiel.de).',
+        'auth/too-many-requests': 'Zu viele Versuche. Bitte warte einen Moment und versuche es dann erneut.',
+        'auth/network-request-failed': 'Keine Verbindung zum Server. Bitte Internetverbindung prüfen.'
+      };
+      return map[code] || 'Das hat leider nicht geklappt. Bitte erneut versuchen.';
+    }
 
     function showLoginModal() {
       const modal = document.getElementById('modal-login');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      const input = document.getElementById('login-username');
-      const emailInput = document.getElementById('login-email');
-      if (currentUserName) input.value = currentUserName;
-      if (currentUserEmail) emailInput.value = currentUserEmail;
-      if (currentUser?.uid) {
-        document.getElementById('login-userid-text').textContent = currentUser.uid;
-        document.getElementById('login-userid-box').classList.remove('hidden');
+      const logoutBox = document.getElementById('login-logout-box');
+      if (currentUser && currentUserStatus === 'active') {
+        document.getElementById('login-current-user').textContent =
+          currentUserName ? `${currentUserName} (${currentUserEmail})` : currentUserEmail;
+        logoutBox.classList.remove('hidden');
+      } else {
+        logoutBox.classList.add('hidden');
       }
-      setTimeout(() => input.focus(), 100);
+      if (currentUserEmail) document.getElementById('login-email').value = currentUserEmail;
+      setTimeout(() => document.getElementById('login-email').focus(), 100);
     }
 
     function hideLoginModal() {
@@ -849,35 +982,66 @@
       modal.classList.remove('flex');
     }
 
-    function subscribeCollections() {
-      if (!db || !currentUser) return;
-      if (unsubPosters) unsubPosters();
-      if (unsubFlyers) unsubFlyers();
-      if (unsubUsers) unsubUsers();
+    function showWelcomeModal() {
+      if (!currentUser || welcomeShownForUid === currentUser.uid) return;
+      welcomeShownForUid = currentUser.uid;
+      document.getElementById('welcome-title').textContent =
+        currentUserName ? `Willkommen, ${currentUserName}!` : 'Willkommen!';
+      const modal = document.getElementById('modal-welcome');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
 
-      const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
-      unsubUsers = onSnapshot(usersCol, (snap) => {
-        allUsers = [];
-        snap.forEach((d) => allUsers.push(d.data()));
-        const me = allUsers.find((u) => u.uid === currentUser?.uid);
-        if (me) {
-          currentUserRole = me.role || 'user';
-          currentUserName = me.name || currentUserName;
-          currentUserEmail = me.email || currentUserEmail;
-          document.getElementById('header-user-name').textContent =
-            currentUserRole === 'admin' ? `${currentUserName} (Admin)` : currentUserName;
-          updateAdminButtonVisibility();
-          if (me.status === 'blocked') {
-            showLoginModal();
-            const errEl = document.getElementById('login-error');
-            errEl.textContent = 'Dein Zugang wurde vom Administrator gesperrt.';
-            errEl.classList.remove('hidden');
-          }
+    function hideWelcomeModal() {
+      const modal = document.getElementById('modal-welcome');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateHeaderUser() {
+      document.getElementById('header-user-name').textContent =
+        currentUserName
+          ? (currentUserRole === 'admin' ? `${currentUserName} (Admin)` : currentUserName)
+          : 'Anmelden...';
+      updateAdminButtonVisibility();
+    }
+
+    function unsubscribeCollections() {
+      if (unsubPosters) { unsubPosters(); unsubPosters = null; }
+      if (unsubFlyers) { unsubFlyers(); unsubFlyers = null; }
+      if (unsubUsers) { unsubUsers(); unsubUsers = null; }
+      if (unsubOwnUser) { unsubOwnUser(); unsubOwnUser = null; }
+    }
+
+    // Nur nach Status 'active' aufrufen (Firestore-Regeln lassen sonst nichts zu)
+    function subscribeCollections() {
+      if (!db || !currentUser || currentUserStatus !== 'active') return;
+      unsubscribeCollections();
+
+      // Eigenes Nutzer-Dokument beobachten (Sperrung/Rolle live mitbekommen)
+      const ownRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
+      unsubOwnUser = onSnapshot(ownRef, (snap) => {
+        if (!snap.exists()) return;
+        const me = snap.data();
+        currentUserRole = me.role || 'user';
+        currentUserName = me.name || currentUserName;
+        currentUserEmail = me.email || currentUserEmail;
+        currentUserStatus = me.status || '';
+        updateHeaderUser();
+        if (me.status === 'blocked') {
+          handleSignedOut('Dein Zugang wurde vom Administrator gesperrt.');
         }
-        renderAdminUsersList();
-      }, (err) => {
-        console.error('Sync-Fehler (Benutzer):', err);
-      });
+      }, () => { /* still behandeln */ });
+
+      // Nutzerliste nur für Admins (für andere schlägt sie per Regeln fehl)
+      if (currentUserRole === 'admin') {
+        const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+        unsubUsers = onSnapshot(usersCol, (snap) => {
+          allUsers = [];
+          snap.forEach((d) => allUsers.push(d.data()));
+          renderAdminUsersList();
+        }, () => { /* still behandeln */ });
+      }
 
       const postersCol = collection(db, 'artifacts', appId, 'public', 'data', 'posters');
       unsubPosters = onSnapshot(postersCol, (snap) => {
@@ -902,7 +1066,76 @@
       });
     }
 
-    async function initCloud() {
+    async function loadOwnUserDoc(uid) {
+      const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid));
+      return snap.exists() ? snap.data() : null;
+    }
+
+    // Eingeloggten Nutzer prüfen und App freigeben oder mit Meldung ausloggen.
+    // Rückgabe: true, wenn aktiv und App offen.
+    async function enterAppIfActive(user, showWelcome) {
+      const profile = await loadOwnUserDoc(user.uid);
+      if (!profile) {
+        await signOut(auth).catch(() => {});
+        showLoginModal();
+        showLoginMessage('Für dieses Konto gibt es noch kein Nutzerprofil. Bitte registrieren oder Sven fragen.', true);
+        return false;
+      }
+      currentUser = user;
+      currentUserName = profile.name || '';
+      currentUserEmail = profile.email || user.email || '';
+      currentUserRole = profile.role || 'user';
+      currentUserStatus = profile.status || '';
+      if (currentUserStatus === 'pending') {
+        await signOut(auth).catch(() => {});
+        resetSessionState();
+        showLoginModal();
+        showLoginMessage('Danke für deine Registrierung! Sven muss dich erst freischalten. Du bekommst eine Bestätigungsmail, sobald du freigegeben bist.', false);
+        return false;
+      }
+      if (currentUserStatus === 'blocked') {
+        await signOut(auth).catch(() => {});
+        resetSessionState();
+        showLoginModal();
+        showLoginMessage('Dein Zugang wurde vom Administrator gesperrt.', true);
+        return false;
+      }
+      if (currentUserStatus !== 'active') {
+        await signOut(auth).catch(() => {});
+        resetSessionState();
+        showLoginModal();
+        showLoginMessage('Dein Zugang ist noch nicht freigegeben. Bitte Sven fragen.', true);
+        return false;
+      }
+      window.cloudSync.enabled = true;
+      updateHeaderUser();
+      subscribeCollections();
+      hideLoginModal();
+      if (showWelcome) showWelcomeModal();
+      return true;
+    }
+
+    function resetSessionState() {
+      unsubscribeCollections();
+      currentUser = null;
+      currentUserName = '';
+      currentUserEmail = '';
+      currentUserRole = 'user';
+      currentUserStatus = '';
+      allUsers = [];
+      welcomeShownForUid = '';
+      window.cloudSync.enabled = false;
+      updateHeaderUser();
+    }
+
+    async function handleSignedOut(message) {
+      resetSessionState();
+      if (auth) await signOut(auth).catch(() => {});
+      showLoginModal();
+      if (message) showLoginMessage(message, true);
+    }
+
+    function initCloud() {
       if (!firebaseConfig) {
         document.getElementById('header-user-name').textContent = 'Lokal';
         return;
@@ -911,18 +1144,21 @@
         const app = initializeApp(firebaseConfig);
         db = getFirestore(app);
         auth = getAuth(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = cred.user;
-        } else {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        }
-
-        window.cloudSync.enabled = true;
-        subscribeCollections();
-        showLoginModal();
+        onAuthStateChanged(auth, async (user) => {
+          if (authFlowInProgress) return; // Login/Registrierung steuern selbst
+          if (user) {
+            try {
+              await enterAppIfActive(user, true);
+            } catch (err) {
+              console.error('Anmeldung fehlgeschlagen:', err);
+              showLoginModal();
+              showLoginMessage('Anmeldung konnte nicht geprüft werden. Bitte erneut einloggen.', true);
+            }
+          } else {
+            resetSessionState();
+            showLoginModal();
+          }
+        });
       } catch (err) {
         console.error('Cloud-Anmeldung fehlgeschlagen:', err);
         document.getElementById('header-user-name').textContent = 'Offline';
@@ -931,6 +1167,38 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('btn-user-badge').addEventListener('click', showLoginModal);
+      document.getElementById('tab-login').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('tab-register').addEventListener('click', () => setAuthMode('register'));
+      setAuthMode('login');
+
+      document.getElementById('btn-logout').addEventListener('click', async () => {
+        await handleSignedOut('');
+        showLoginMessage('Du wurdest abgemeldet.', false);
+      });
+
+      document.getElementById('btn-forgot-password').addEventListener('click', async () => {
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        if (!isValidEmail(email)) {
+          showLoginMessage('Bitte gib oben deine E-Mail-Adresse ein, dann schicken wir dir einen Link zum Zurücksetzen.', true);
+          return;
+        }
+        if (!auth) { showLoginMessage('Keine Verbindung zum Server. Bitte später erneut versuchen.', true); return; }
+        try {
+          await sendPasswordResetEmail(auth, email);
+          showLoginMessage('E-Mail zum Zurücksetzen des Passworts wurde gesendet. Bitte Postfach (auch Spam) prüfen.', false);
+        } catch (err) {
+          showLoginMessage(authErrorText(err), true);
+        }
+      });
+
+      document.getElementById('btn-welcome-ok').addEventListener('click', hideWelcomeModal);
+
+      const rulesModal = document.getElementById('modal-rules');
+      const openRules = () => { rulesModal.classList.remove('hidden'); rulesModal.classList.add('flex'); };
+      const closeRules = () => { rulesModal.classList.add('hidden'); rulesModal.classList.remove('flex'); };
+      document.getElementById('btn-rules').addEventListener('click', openRules);
+      document.getElementById('btn-close-rules').addEventListener('click', closeRules);
+      document.getElementById('btn-rules-ok').addEventListener('click', closeRules);
 
       const adminModal = document.getElementById('modal-admin-users');
       document.getElementById('btn-admin-users').addEventListener('click', () => {
@@ -945,70 +1213,120 @@
 
       document.getElementById('form-login').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const errEl = document.getElementById('login-error');
-        errEl.classList.add('hidden');
-
-        const name = document.getElementById('login-username').value.trim();
         const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const password = document.getElementById('login-password').value;
+        const name = document.getElementById('login-username').value.trim();
+        const submitBtn = document.getElementById('btn-login-submit');
 
-        if (name.length < 2) {
-          errEl.textContent = 'Bitte gib einen Namen mit mindestens 2 Zeichen ein.';
-          errEl.classList.remove('hidden');
-          return;
-        }
         if (!isValidEmail(email)) {
-          errEl.textContent = 'Bitte gib eine gültige E-Mail-Adresse ein (z. B. name@beispiel.de).';
-          errEl.classList.remove('hidden');
+          showLoginMessage('Bitte gib eine gültige E-Mail-Adresse ein (z. B. name@beispiel.de).', true);
+          return;
+        }
+        if (password.length < 6) {
+          showLoginMessage('Das Passwort muss mindestens 6 Zeichen lang sein.', true);
+          return;
+        }
+        if (authMode === 'register' && name.length < 2) {
+          showLoginMessage('Bitte gib einen Namen mit mindestens 2 Zeichen ein.', true);
+          return;
+        }
+        if (!auth || !db) {
+          showLoginMessage('Keine Verbindung zum Server. Bitte später erneut versuchen.', true);
           return;
         }
 
-        if (db && currentUser) {
-          const usersSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'users'));
-          const existing = allUsers.find((u) => u.uid === currentUser.uid);
-          if (existing && existing.status === 'blocked') {
-            errEl.textContent = 'Dein Zugang wurde vom Administrator gesperrt.';
-            errEl.classList.remove('hidden');
-            return;
-          }
-          // Admin ist fest hinterlegt: Sven Oberreich
-          const ADMIN_EMAIL = 'herr.stern.mail@gmail.com';
-          const role = email === ADMIN_EMAIL ? 'admin' : (existing && existing.role === 'admin' && existing.email !== ADMIN_EMAIL ? 'admin' : 'user');
-          const status = email === ADMIN_EMAIL ? 'active' : (existing ? existing.status : 'pending');
+        submitBtn.disabled = true;
+        authFlowInProgress = true;
+        try {
+          if (authMode === 'register') {
+            const cred = await createUserWithEmailAndPassword(auth, email, password);
+            const user = cred.user;
+            try {
+              // Nutzername-Eindeutigkeit: alle Nutzer laden (klappt nur mit
+              // entsprechenden Regeln/Admin); bei fehlender Berechtigung
+              // stattdessen Namens-Reservierung in 'usernames' versuchen.
+              let nameTaken = false;
+              try {
+                const usersSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'users'));
+                usersSnap.forEach((d) => {
+                  const u = d.data();
+                  if (u.uid !== user.uid && (u.name || '').trim().toLowerCase() === name.toLowerCase()) nameTaken = true;
+                });
+              } catch (_) { /* keine Leseberechtigung für Liste — Reservierung unten */ }
+              if (!nameTaken) {
+                const nameKey = name.trim().toLowerCase();
+                const nameRef = doc(db, 'artifacts', appId, 'public', 'data', 'usernames', nameKey);
+                try {
+                  const existingName = await getDoc(nameRef);
+                  if (existingName.exists() && existingName.data().uid !== user.uid) nameTaken = true;
+                  else if (!existingName.exists()) await setDoc(nameRef, { uid: user.uid, name, email });
+                } catch (_) { /* Regeln ohne usernames-Sammlung: Prüfung entfällt still */ }
+              }
+              if (nameTaken) {
+                await user.delete().catch(() => {});
+                await signOut(auth).catch(() => {});
+                showLoginMessage('Dieser Name ist bereits vergeben. Bitte einen anderen Namen wählen oder einloggen.', true);
+                return;
+              }
 
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid), {
-            uid: currentUser.uid,
-            name,
-            email,
-            role,
-            status,
-            updatedAt: new Date().toISOString()
-          });
+              const isAdmin = email === ADMIN_EMAIL;
+              const profile = {
+                uid: user.uid,
+                name,
+                email,
+                role: isAdmin ? 'admin' : 'user',
+                status: isAdmin ? 'active' : 'pending',
+                updatedAt: new Date().toISOString()
+              };
+              try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid), profile);
+              } catch (err) {
+                if (isAdmin) {
+                  // Alte Regeln erlauben nur pending/user: so anlegen, Sven
+                  // stellt in der Firebase-Konsole auf admin/active um.
+                  await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid),
+                    { ...profile, role: 'user', status: 'pending' });
+                  await signOut(auth).catch(() => {});
+                  showLoginMessage('Registrierung angelegt. Bitte in der Firebase-Konsole (Firestore → users) deinen Eintrag auf role: admin und status: active stellen, dann einloggen.', false);
+                  return;
+                }
+                throw err;
+              }
 
-          if (status === 'pending') {
-            errEl.textContent = 'Danke für deine Registrierung! Sven muss dich erst freischalten. Du bekommst eine Bestätigungsmail, sobald du freigegeben bist.';
-            errEl.classList.remove('hidden');
-            return;
+              if (isAdmin) {
+                await enterAppIfActive(user, true);
+                if (typeof window.showToastMessage === 'function') {
+                  window.showToastMessage(`Willkommen ${name}! Du bist als Administrator angemeldet.`, 'success');
+                }
+              } else {
+                await signOut(auth).catch(() => {});
+                resetSessionState();
+                setAuthMode('login');
+                showLoginMessage('Registrierung erhalten! Sven muss dich erst freischalten. Du bekommst eine Bestätigungsmail, sobald du freigegeben bist.', false);
+              }
+            } catch (err) {
+              await signOut(auth).catch(() => {});
+              throw err;
+            }
+          } else {
+            const cred = await signInWithEmailAndPassword(auth, email, password);
+            const ok = await enterAppIfActive(cred.user, true);
+            if (ok && typeof window.showToastMessage === 'function') {
+              window.showToastMessage(
+                currentUserRole === 'admin'
+                  ? `Willkommen ${currentUserName}! Du bist als Administrator angemeldet.`
+                  : `Angemeldet als „${currentUserName}“ – Team-Sync aktiv.`,
+                'success'
+              );
+            }
           }
-          currentUserName = name;
-          currentUserEmail = email;
-          currentUserRole = role;
-          document.getElementById('header-user-name').textContent =
-            role === 'admin' ? `${name} (Admin)` : name;
-          updateAdminButtonVisibility();
-          hideLoginModal();
-          if (typeof window.showToastMessage === 'function') {
-            window.showToastMessage(
-              role === 'admin'
-                ? `Willkommen ${name}! Du bist als Administrator angemeldet.`
-                : `Angemeldet als „${name}“ – Team-Sync aktiv.`,
-              'success'
-            );
-          }
-        } else {
-          currentUserName = name;
-          currentUserEmail = email;
-          document.getElementById('header-user-name').textContent = name;
-          hideLoginModal();
+        } catch (err) {
+          console.error('Login/Registrierung fehlgeschlagen:', err);
+          showLoginMessage(authErrorText(err), true);
+        } finally {
+          authFlowInProgress = false;
+          submitBtn.disabled = false;
+          document.getElementById('login-password').value = '';
         }
       });
 
