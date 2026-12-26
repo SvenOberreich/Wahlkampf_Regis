@@ -148,6 +148,14 @@
           <span id="header-user-name" class="truncate">Anmelden...</span>
         </button>
 
+        <button id="btn-refresh" type="button" title="Plakate und Flyer neu laden"
+          class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6M20 9a8 8 0 00-14.3-3L4 8m16 7a8 8 0 01-14.3 3L4 16"/>
+          </svg>
+          <span class="hidden sm:inline">Aktualisieren</span>
+        </button>
+
         <button id="btn-rules" type="button" title="Regeln für Plakate und Flyer"
           class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1197,6 +1205,29 @@
       const openRules = () => { rulesModal.classList.remove('hidden'); rulesModal.classList.add('flex'); };
       const closeRules = () => { rulesModal.classList.add('hidden'); rulesModal.classList.remove('flex'); };
       document.getElementById('btn-rules').addEventListener('click', openRules);
+      document.getElementById('btn-refresh').addEventListener('click', async () => {
+        if (!db || !currentUser || currentUserStatus !== 'active') {
+          if (typeof window.showToastMessage === 'function') window.showToastMessage('Bitte erst einloggen, dann aktualisieren.', 'warning');
+          return;
+        }
+        try {
+          const [pSnap, fSnap] = await Promise.all([
+            getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'posters')),
+            getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'flyers'))
+          ]);
+          const posters = []; pSnap.forEach((d) => posters.push(d.data()));
+          const flyers = []; fSnap.forEach((d) => flyers.push(d.data()));
+          if (typeof window.applyRemotePosters === 'function') window.applyRemotePosters(posters);
+          if (typeof window.applyRemoteFlyers === 'function') window.applyRemoteFlyers(flyers);
+          subscribeCollections();
+          if (typeof window.showToastMessage === 'function') {
+            window.showToastMessage('Aktualisiert: ' + posters.length + ' Plakate, ' + flyers.length + ' Flyer-Straßen.', 'success');
+          }
+        } catch (e) {
+          console.error('Aktualisieren fehlgeschlagen:', e);
+          if (typeof window.showToastMessage === 'function') window.showToastMessage('Aktualisieren fehlgeschlagen. Verbindung prüfen.', 'warning');
+        }
+      });
       document.getElementById('btn-close-rules').addEventListener('click', closeRules);
       document.getElementById('btn-rules-ok').addEventListener('click', closeRules);
 
