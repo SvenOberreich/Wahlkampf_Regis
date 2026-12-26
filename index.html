@@ -1095,11 +1095,12 @@
       currentUserRole = profile.role || 'user';
       currentUserStatus = profile.status || '';
       if (currentUserStatus === 'pending') {
-        await signOut(auth).catch(() => {});
-        resetSessionState();
-        showLoginModal();
-        showLoginMessage('Danke für deine Registrierung! Sven muss dich erst freischalten. Du bekommst eine Bestätigungsmail, sobald du freigegeben bist.', false);
-        return false;
+        // Altbestand: früher wartende Nutzer werden jetzt direkt aktiv
+        currentUserStatus = 'active';
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid),
+            { ...profile, status: 'active', updatedAt: new Date().toISOString() });
+        } catch (_) { /* Regeln evtl. noch alt — App-Zugang trotzdem geben */ }
       }
       if (currentUserStatus === 'blocked') {
         await signOut(auth).catch(() => {});
@@ -1306,7 +1307,7 @@
                 name,
                 email,
                 role: isAdmin ? 'admin' : 'user',
-                status: isAdmin ? 'active' : 'pending',
+                status: 'active',
                 updatedAt: new Date().toISOString()
               };
               try {
@@ -1324,16 +1325,11 @@
                 throw err;
               }
 
-              if (isAdmin) {
-                await enterAppIfActive(user, true);
-                if (typeof window.showToastMessage === 'function') {
-                  window.showToastMessage(`Willkommen ${name}! Du bist als Administrator angemeldet.`, 'success');
-                }
-              } else {
-                await signOut(auth).catch(() => {});
-                resetSessionState();
-                setAuthMode('login');
-                showLoginMessage('Registrierung erhalten! Sven muss dich erst freischalten. Du bekommst eine Bestätigungsmail, sobald du freigegeben bist.', false);
+              await enterAppIfActive(user, true);
+              if (typeof window.showToastMessage === 'function') {
+                window.showToastMessage(
+                  isAdmin ? `Willkommen ${name}! Du bist als Administrator angemeldet.` : `Willkommen ${name}! Registrierung erfolgreich.`,
+                  'success');
               }
             } catch (err) {
               await signOut(auth).catch(() => {});
